@@ -58,6 +58,7 @@ import {
   formatLimit,
   formatRelativeTime,
 } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import { BinDialog } from "@/surfaces/BinDialog";
@@ -106,12 +107,22 @@ type OwnerBinsTab = "bins" | "radar" | "templates" | "health" | "terminology";
 
 interface OwnerSetupProps {
   section: "bins" | "audit";
+  initialTab?: OwnerBinsTab;
+  onConsumeInitialTab?: () => void;
   onManageBin: (binId: string) => void;
   onBinsMutated: () => Promise<void> | void;
 }
 
-export function OwnerSetup({ section, onManageBin, onBinsMutated }: OwnerSetupProps) {
+export function OwnerSetup({
+  section,
+  initialTab,
+  onConsumeInitialTab,
+  onManageBin,
+  onBinsMutated,
+}: OwnerSetupProps) {
   const { terms, preset } = useTerms();
+  const { hasCap, setCapabilities } = useServerCapabilities();
+  const canRequestsModerate = hasCap("requests_moderate");
   const [overview, setOverview] = useState<OwnerOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -128,7 +139,20 @@ export function OwnerSetup({ section, onManageBin, onBinsMutated }: OwnerSetupPr
   const [deletingTemplate, setDeletingTemplate] = useState<BinTemplate | null>(null);
   const [deleteTemplateBusy, setDeleteTemplateBusy] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<OwnerBinsTab>("bins");
+  const [activeTab, setActiveTab] = useState<OwnerBinsTab>(initialTab ?? "bins");
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+      onConsumeInitialTab?.();
+    }
+  }, [initialTab, onConsumeInitialTab]);
+
+  useEffect(() => {
+    if (!canRequestsModerate && activeTab === "radar") {
+      setActiveTab("bins");
+    }
+  }, [canRequestsModerate, activeTab]);
   const [health, setHealth] = useState<ServiceHealthSummary | null>(null);
   const [notices, setNotices] = useState<MaintenanceNoticeView[]>([]);
   const [supportReports, setSupportReports] = useState<SupportReport[]>([]);
@@ -152,6 +176,9 @@ export function OwnerSetup({ section, onManageBin, onBinsMutated }: OwnerSetupPr
       if (reqId !== requestIdRef.current) return;
       setOverview(data);
       setHealth(healthRes);
+      if (healthRes?.server_capabilities?.checked) {
+        setCapabilities(healthRes.server_capabilities);
+      }
       setNotices(noticesRes);
       setSupportReports(reportsRes);
     } catch (err) {
@@ -410,20 +437,24 @@ export function OwnerSetup({ section, onManageBin, onBinsMutated }: OwnerSetupPr
   }
 
   const multiBinDemandCount = multiBinDemand.length;
-  const ownerTabs: ReadonlyArray<SegmentedTabItem<OwnerBinsTab>> = [
+  const ownerTabs: SegmentedTabItem<OwnerBinsTab>[] = [
     {
       value: "bins",
       label: `Configured ${terms.group_plural}`,
       icon: Layers,
       badge: bins.length,
     },
-    {
+  ];
+  if (canRequestsModerate) {
+    ownerTabs.push({
       value: "radar",
       label: "Demand & Capacity Radar",
       icon: Radar,
       badge: multiBinDemandCount > 0 ? multiBinDemandCount : demandRadar.length,
       badgeVariant: multiBinDemandCount > 0 ? "primary" : "default",
-    },
+    });
+  }
+  ownerTabs.push(
     {
       value: "templates",
       label: "Templates",
@@ -448,7 +479,7 @@ export function OwnerSetup({ section, onManageBin, onBinsMutated }: OwnerSetupPr
       badge: preset === "custom" ? "Custom" : undefined,
       badgeVariant: "primary",
     },
-  ];
+  );
 
   return (
     <div className="space-y-6">

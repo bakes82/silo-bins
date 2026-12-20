@@ -77,6 +77,7 @@ type ServiceHealthSummary struct {
 	ActiveNoticeCount    int                        `json:"active_notice_count"`
 	ScheduledNoticeCount int                        `json:"scheduled_notice_count"`
 	OpenSupportReports   int                        `json:"open_support_reports"`
+	ServerCapabilities   ServerCapabilities         `json:"server_capabilities"`
 }
 
 // PublicMaintenanceNotice is the role-filtered, safe maintenance notice shown to
@@ -439,7 +440,7 @@ func (s *Service) buildHouseholdServiceStatus(st *store.Store, binID string, now
 }
 
 // GetOwnerServiceHealth returns full component diagnostics (Admin only).
-func (s *Service) GetOwnerServiceHealth(_ context.Context, viewer Viewer) (ServiceHealthSummary, error) {
+func (s *Service) GetOwnerServiceHealth(ctx context.Context, viewer Viewer) (ServiceHealthSummary, error) {
 	if !viewer.Admin {
 		return ServiceHealthSummary{}, errForbidden("Only server administrators can view service health diagnostics.")
 	}
@@ -449,7 +450,11 @@ func (s *Service) GetOwnerServiceHealth(_ context.Context, viewer Viewer) (Servi
 	if st == nil {
 		return ServiceHealthSummary{}, errBadRequest("Bins store is not initialized.")
 	}
-	return s.computeServiceHealth(st, s.now().UTC()), nil
+	summary := s.computeServiceHealth(st, s.now().UTC())
+	if s.Configured() {
+		summary.ServerCapabilities = s.ensureServerCapabilities(ctx)
+	}
+	return summary, nil
 }
 
 func validateMaintenanceNoticeInput(in MaintenanceNoticeInput) (store.MaintenanceNotice, error) {

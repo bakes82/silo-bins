@@ -134,6 +134,10 @@ func (f *tcFakeSilo) handler() http.Handler {
 				Message string `json:"message"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
+			if sid == "00000000-0000-0000-0000-000000000000" && strings.TrimSpace(body.Message) == "" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
 			f.messages = append(f.messages, recordedSessionMsg{
 				SessionID: sid,
 				Title:     body.Title,

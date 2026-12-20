@@ -16,6 +16,7 @@ import { api, getErrorMessage, isAbortError } from "@/api";
 import { ErrorBanner, LoadingView } from "@/components/StateScreens";
 import { Badge } from "@/components/ui/badge";
 import { SegmentedTabs, type SegmentedTabItem } from "@/components/ui/segmented-tabs";
+import { ScopeUnavailableCard, useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import {
   isFamilySection,
@@ -47,6 +48,7 @@ interface BinConsoleProps {
   viewer: Viewer;
   onOverviewLoaded: (overview: BinOverview | null) => void;
   onNavigateSection?: (section: ManagerSection) => void;
+  onOpenOwnerHealth?: () => void;
 }
 
 export function BinConsole({
@@ -55,8 +57,10 @@ export function BinConsole({
   viewer,
   onOverviewLoaded,
   onNavigateSection,
+  onOpenOwnerHealth,
 }: BinConsoleProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
   const [overview, setOverview] = useState<BinOverview | null>(null);
   const [householdSummary, setHouseholdSummary] = useState<HouseholdSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -381,28 +385,51 @@ export function BinConsole({
     await Promise.all([loadOverview(true), loadHouseholdSummary(true)]);
   }, [loadOverview, loadHouseholdSummary]);
 
+  const canUsers = hasCap("users");
+  const canProfiles = hasCap("profiles");
+  const canCatalogRead = hasCap("catalog_read");
+  const canCollections = hasCap("collections");
+  const canHomeSections = hasCap("home_sections");
+  const canInvitations = hasCap("invitations");
+  const canMonitorRead = hasCap("monitor_read");
+  const canSessionsControl = hasCap("sessions_control");
+  const showTimeControlsTab = canSessionsControl || canMonitorRead;
+  const showPassesTab = canUsers || canProfiles || canCatalogRead;
+
   const familyTabs = useMemo<ReadonlyArray<SegmentedTabItem<FamilySubSection>>>(() => {
     const membersCount = overview?.members?.length ?? 0;
     const activePassesCount = overview?.active_passes_count ?? 0;
     const pendingInvitesCount = overview?.pending_invites_count ?? 0;
-    return [
-      { value: "members", label: "People", icon: UsersRound, badge: membersCount },
-      { value: "time-controls", label: terms.schedules, icon: Clock },
-      {
+    const items: SegmentedTabItem<FamilySubSection>[] = [];
+    if (canUsers) {
+      items.push({ value: "members", label: "People", icon: UsersRound, badge: membersCount });
+    }
+    if (showTimeControlsTab) {
+      items.push({ value: "time-controls", label: terms.schedules, icon: Clock });
+    }
+    if (showPassesTab) {
+      items.push({
         value: "passes",
         label: terms.pass_plural,
         icon: Timer,
         badge: activePassesCount,
         badgeVariant: "primary",
-      },
-      {
+      });
+    }
+    if (canInvitations) {
+      items.push({
         value: "invites",
         label: "Invites & Setup",
         icon: MailPlus,
         badge: pendingInvitesCount,
-      },
-    ];
+      });
+    }
+    return items;
   }, [
+    canUsers,
+    showTimeControlsTab,
+    showPassesTab,
+    canInvitations,
     overview?.members?.length,
     overview?.active_passes_count,
     overview?.pending_invites_count,
@@ -418,27 +445,38 @@ export function BinConsole({
       viewer.admin ||
       overview?.bin.allow_insights !== false ||
       section === "insights";
-    const items: SegmentedTabItem<SettingsSubSection>[] = [
-      {
+    const items: SegmentedTabItem<SettingsSubSection>[] = [];
+    if (canCollections) {
+      items.push({
         value: "collections",
         label: terms.collection_plural,
         icon: FolderHeart,
         badge: collectionsCount,
-      },
-      { value: "home", label: "Home Screen", icon: LayoutTemplate },
-    ];
+      });
+    }
+    if (canHomeSections) {
+      items.push({ value: "home", label: "Home Screen", icon: LayoutTemplate });
+    }
     if (showInsights) {
-      items.push({ value: "insights", label: terms.insights, icon: BarChart3 });
+      items.push({
+        value: "insights",
+        label: canMonitorRead ? terms.insights : terms.activity_feed,
+        icon: BarChart3,
+      });
     }
     items.push({ value: "webhooks", label: `${terms.broadcast} & Webhooks`, icon: Bell });
     return items;
   }, [
+    canCollections,
+    canHomeSections,
+    canMonitorRead,
     overview?.collections,
     overview?.bin.allow_insights,
     viewer.admin,
     section,
     terms.collection_plural,
     terms.insights,
+    terms.activity_feed,
     terms.broadcast,
   ]);
 
@@ -503,12 +541,14 @@ export function BinConsole({
               </span>
             )}
           </div>
-          <SegmentedTabs
-            items={familyTabs}
-            value={section}
-            onValueChange={(next) => onNavigateSection?.(next)}
-            ariaLabel="Members sections"
-          />
+          {familyTabs.length > 0 && (
+            <SegmentedTabs
+              items={familyTabs}
+              value={section}
+              onValueChange={(next) => onNavigateSection?.(next)}
+              ariaLabel="Members sections"
+            />
+          )}
         </div>
       )}
 
@@ -532,12 +572,14 @@ export function BinConsole({
               </span>
             )}
           </div>
-          <SegmentedTabs
-            items={settingsTabs}
-            value={section}
-            onValueChange={(next) => onNavigateSection?.(next)}
-            ariaLabel="Settings sections"
-          />
+          {settingsTabs.length > 0 && (
+            <SegmentedTabs
+              items={settingsTabs}
+              value={section}
+              onValueChange={(next) => onNavigateSection?.(next)}
+              ariaLabel="Settings sections"
+            />
+          )}
         </div>
       )}
 
@@ -555,12 +597,16 @@ export function BinConsole({
           onPersonUpdated={handlePersonUpdated}
           onOpenRequests={onNavigateSection ? openRequests : undefined}
           onOpenDevices={onNavigateSection ? openDevices : undefined}
-          onOpenTimeControls={onNavigateSection ? openTimeControls : undefined}
-          onOpenPasses={onNavigateSection ? openPasses : undefined}
-          onOpenCollections={onNavigateSection ? openCollections : undefined}
+          onOpenTimeControls={
+            onNavigateSection && showTimeControlsTab ? openTimeControls : undefined
+          }
+          onOpenPasses={onNavigateSection && showPassesTab ? openPasses : undefined}
+          onOpenCollections={
+            onNavigateSection && canCollections ? openCollections : undefined
+          }
           onOpenActivityFeed={onNavigateSection ? openActivityFeed : undefined}
           onInspectKilledStreams={
-            viewer.admin || overview.bin.allow_insights !== false
+            canMonitorRead && (viewer.admin || overview.bin.allow_insights !== false)
               ? openKilledStreams
               : undefined
           }
@@ -568,27 +614,54 @@ export function BinConsole({
       )}
 
       {section === "members" && (
-        <BinMembersTab
-          overview={overview}
-          isAdmin={viewer.admin}
-          viewerUserId={viewer.user_id}
-          refreshing={refreshing}
-          onRefresh={() => loadOverview(true)}
-        />
+        canUsers ? (
+          <BinMembersTab
+            overview={overview}
+            isAdmin={viewer.admin}
+            viewerUserId={viewer.user_id}
+            refreshing={refreshing}
+            onRefresh={() => loadOverview(true)}
+          />
+        ) : (
+          <ScopeUnavailableCard
+            scope="admin:users"
+            featureLabel="Members"
+            isAdmin={viewer.admin}
+            onOpenOwnerHealth={onOpenOwnerHealth}
+          />
+        )
       )}
 
       {section === "passes" && (
-        <BinPassesTab
-          overview={overview}
-          onRefreshOverview={() => loadOverview(true)}
-        />
+        showPassesTab ? (
+          <BinPassesTab
+            overview={overview}
+            onRefreshOverview={() => loadOverview(true)}
+          />
+        ) : (
+          <ScopeUnavailableCard
+            scope="admin:users:profiles"
+            featureLabel={terms.pass_plural}
+            isAdmin={viewer.admin}
+            onOpenOwnerHealth={onOpenOwnerHealth}
+          />
+        )
       )}
 
       {section === "time-controls" && (
-        <BinTimeControlsTab
-          overview={overview}
-          onRefreshOverview={() => loadOverview(true)}
-        />
+        showTimeControlsTab ? (
+          <BinTimeControlsTab
+            overview={overview}
+            onRefreshOverview={() => loadOverview(true)}
+          />
+        ) : (
+          <ScopeUnavailableCard
+            scope="admin:sessions:control"
+            featureLabel={terms.schedules}
+            isAdmin={viewer.admin}
+            onOpenOwnerHealth={onOpenOwnerHealth}
+          />
+        )
       )}
 
       {section === "insights" && (
@@ -603,31 +676,60 @@ export function BinConsole({
       )}
 
       {section === "collections" && (
-        <BinCollectionsTab
-          overview={overview}
-          isAdmin={viewer.admin}
-          onRefresh={() => loadOverview(true)}
-          onOpenHomeLayout={
-            onNavigateSection && (viewer.admin || overview.bin.allow_home_layout)
-              ? openHomeLayout
-              : undefined
-          }
-        />
+        canCollections ? (
+          <BinCollectionsTab
+            overview={overview}
+            isAdmin={viewer.admin}
+            onRefresh={() => loadOverview(true)}
+            onOpenHomeLayout={
+              onNavigateSection &&
+              canHomeSections &&
+              (viewer.admin || overview.bin.allow_home_layout)
+                ? openHomeLayout
+                : undefined
+            }
+          />
+        ) : (
+          <ScopeUnavailableCard
+            scope="admin:users:collections"
+            featureLabel={terms.collection_plural}
+            isAdmin={viewer.admin}
+            onOpenOwnerHealth={onOpenOwnerHealth}
+          />
+        )
       )}
 
       {section === "home" && (
-        <BinHomeLayoutTab
-          overview={overview}
-          isAdmin={viewer.admin}
-          onRefresh={() => loadOverview(true)}
-        />
+        canHomeSections ? (
+          <BinHomeLayoutTab
+            overview={overview}
+            isAdmin={viewer.admin}
+            onRefresh={() => loadOverview(true)}
+          />
+        ) : (
+          <ScopeUnavailableCard
+            scope="admin:users:sections"
+            featureLabel="Home Screen"
+            isAdmin={viewer.admin}
+            onOpenOwnerHealth={onOpenOwnerHealth}
+          />
+        )
       )}
 
       {section === "invites" && (
-        <BinInvitesTab
-          overview={overview}
-          onRefresh={() => loadOverview(true)}
-        />
+        canInvitations ? (
+          <BinInvitesTab
+            overview={overview}
+            onRefresh={() => loadOverview(true)}
+          />
+        ) : (
+          <ScopeUnavailableCard
+            scope="admin:invitations"
+            featureLabel="Invites & Setup"
+            isAdmin={viewer.admin}
+            onOpenOwnerHealth={onOpenOwnerHealth}
+          />
+        )
       )}
 
       {section === "requests" && (

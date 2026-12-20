@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { api, getErrorMessage } from "@/api";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -23,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import type { BudgetMode, BinTemplate, BinTemplateInput } from "@/types";
 
@@ -40,6 +42,7 @@ export function BinTemplateDialog({
   onSaved,
 }: BinTemplateDialogProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [maxAccounts, setMaxAccounts] = useState("8");
@@ -264,50 +267,63 @@ export function BinTemplateDialog({
                 id="tpl-cap-subbins"
                 title={`Nested ${terms.subgroup_plural}`}
                 desc={`Create nested Access Groups clamped under this ${terms.group_singular}'s ceiling.`}
-                checked={allowSubBins}
+                checked={hasCap("subgroups") && allowSubBins}
+                disabled={!hasCap("subgroups")}
+                missingScope={!hasCap("subgroups") ? "admin:access-groups:subgroups" : undefined}
                 onCheckedChange={setAllowSubBins}
               />
               <TemplateToggle
                 id="tpl-cap-collections"
                 title={terms.collection_plural}
                 desc={`Curate and mirror ${terms.collection_plural.toLowerCase()} across ${terms.group_singular} member accounts.`}
-                checked={allowSharedCollections}
+                checked={hasCap("collections") && allowSharedCollections}
+                disabled={!hasCap("collections")}
+                missingScope={!hasCap("collections") ? "admin:users:collections" : undefined}
                 onCheckedChange={setAllowSharedCollections}
               />
               <TemplateToggle
                 id="tpl-cap-home"
                 title="Default Home Screen"
                 desc="Design and push recommended Home rows to members."
-                checked={allowHomeLayout}
+                checked={hasCap("home_sections") && allowHomeLayout}
+                disabled={!hasCap("home_sections")}
+                missingScope={!hasCap("home_sections") ? "admin:users:sections" : undefined}
                 onCheckedChange={setAllowHomeLayout}
               />
               <TemplateToggle
                 id="tpl-cap-auto-home"
                 title="Auto-apply Home Layout"
                 desc={`Automatically apply the ${terms.group_singular} Home layout to new members.`}
-                checked={allowHomeLayout && autoApplyHomeLayout}
-                disabled={!allowHomeLayout}
+                checked={hasCap("home_sections") && allowHomeLayout && autoApplyHomeLayout}
+                disabled={!hasCap("home_sections") || !allowHomeLayout}
+                missingScope={!hasCap("home_sections") ? "admin:users:sections" : undefined}
                 onCheckedChange={setAutoApplyHomeLayout}
               />
               <TemplateToggle
                 id="tpl-cap-streams"
                 title="Live Stream Controls"
                 desc={`Allow ${terms.manager_role}s to message or stop active ${terms.group_singular} streams.`}
-                checked={allowStopStreams}
+                checked={hasCap("sessions_control") && allowStopStreams}
+                disabled={!hasCap("sessions_control")}
+                missingScope={!hasCap("sessions_control") ? "admin:sessions:control" : undefined}
                 onCheckedChange={setAllowStopStreams}
               />
               <TemplateToggle
                 id="tpl-cap-requests"
                 title="Request Moderation"
                 desc={`Approve or decline media requests filed by ${terms.group_singular} members.`}
-                checked={allowRequestModeration}
+                checked={hasCap("requests_moderate") && allowRequestModeration}
+                disabled={!hasCap("requests_moderate")}
+                missingScope={!hasCap("requests_moderate") ? "admin:requests:moderate" : undefined}
                 onCheckedChange={setAllowRequestModeration}
               />
               <TemplateToggle
                 id="tpl-cap-insights"
                 title={`Activity & ${terms.insights}`}
                 desc={`View ${terms.group_singular} watch-time analytics, hourly activity, and transcode ratios.`}
-                checked={allowInsights}
+                checked={hasCap("monitor_read") && allowInsights}
+                disabled={!hasCap("monitor_read")}
+                missingScope={!hasCap("monitor_read") ? "admin:monitor:read" : undefined}
                 onCheckedChange={setAllowInsights}
               />
             </div>
@@ -358,6 +374,7 @@ function TemplateToggle({
   desc,
   checked,
   disabled,
+  missingScope,
   onCheckedChange,
 }: {
   id: string;
@@ -365,10 +382,11 @@ function TemplateToggle({
   desc: string;
   checked: boolean;
   disabled?: boolean;
+  missingScope?: string;
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-start gap-2.5">
+    <div className={`flex items-start gap-2.5 ${disabled ? "opacity-65" : ""}`}>
       <Switch
         id={id}
         checked={checked}
@@ -377,9 +395,19 @@ function TemplateToggle({
         className="mt-0.5 shrink-0"
       />
       <div className="space-y-0.5">
-        <Label htmlFor={id} className="cursor-pointer text-xs font-medium">
-          {title}
-        </Label>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Label
+            htmlFor={id}
+            className={`text-xs font-medium ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
+          >
+            {title}
+          </Label>
+          {missingScope && (
+            <Badge variant="warning" className="px-1.5 py-0 font-mono text-[0.6rem]">
+              Requires {missingScope} scope
+            </Badge>
+          )}
+        </div>
         <p className="text-muted-foreground text-[0.7rem] leading-snug">{desc}</p>
       </div>
     </div>

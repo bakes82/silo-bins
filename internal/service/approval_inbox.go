@@ -403,7 +403,8 @@ func (s *Service) GetBinInbox(
 
 	readOnly := !viewer.Admin && !viewer.ProfilePrimary
 	canDecideAsks := !readOnly
-	canDecideMedia := !readOnly && (viewer.Admin || scope.bin.AllowRequestModeration)
+	canRequests := s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate)
+	canDecideMedia := !readOnly && (viewer.Admin || scope.bin.AllowRequestModeration) && canRequests
 
 	receiptByKey := make(map[string]store.DecisionReceipt, len(scope.bin.ApprovalReceipts))
 	for _, r := range scope.bin.ApprovalReceipts {
@@ -502,59 +503,61 @@ func (s *Service) GetBinInbox(
 	}
 
 	// 2. Silo Media Requests for members of this Bin
-	if reqs, rErr := cl.ListRequests(ctx); rErr == nil {
-		for _, r := range reqs {
-			m, ok := scope.memberByID[r.NumericUserID()]
-			if !ok {
-				continue
-			}
-			var rcptPtr *store.DecisionReceipt
-			if rcpt, found := receiptByKey[store.ReceiptItemKindMediaRequest+":"+r.ID]; found {
-				cp := rcpt
-				rcptPtr = &cp
-			}
-			stLabel := mediaRequestInboxStatus(r, rcptPtr)
-			if stLabel == "pending" {
-				pendingMedia++
-			} else {
-				resolvedCount++
-			}
-			yr := 0
-			if r.Year != nil {
-				yr = *r.Year
-			}
-			prog, followers := formatBinRequestProgressForManager(scope.bin, r, rcptPtr, terms)
-			reqView := BinRequestView{
-				MediaRequest:      r,
-				RequesterUsername: m.Username,
-				Progress:          &prog,
-				FollowerCount:     followers,
-			}
-			subtitle := strings.TrimSpace(r.MediaType)
-			if yr > 0 {
-				if subtitle != "" {
-					subtitle += fmt.Sprintf(" (%d)", yr)
-				} else {
-					subtitle = fmt.Sprintf("%d", yr)
+	if canRequests {
+		if reqs, rErr := cl.ListRequests(ctx); rErr == nil {
+			for _, r := range reqs {
+				m, ok := scope.memberByID[r.NumericUserID()]
+				if !ok {
+					continue
 				}
+				var rcptPtr *store.DecisionReceipt
+				if rcpt, found := receiptByKey[store.ReceiptItemKindMediaRequest+":"+r.ID]; found {
+					cp := rcpt
+					rcptPtr = &cp
+				}
+				stLabel := mediaRequestInboxStatus(r, rcptPtr)
+				if stLabel == "pending" {
+					pendingMedia++
+				} else {
+					resolvedCount++
+				}
+				yr := 0
+				if r.Year != nil {
+					yr = *r.Year
+				}
+				prog, followers := formatBinRequestProgressForManager(scope.bin, r, rcptPtr, terms)
+				reqView := BinRequestView{
+					MediaRequest:      r,
+					RequesterUsername: m.Username,
+					Progress:          &prog,
+					FollowerCount:     followers,
+				}
+				subtitle := strings.TrimSpace(r.MediaType)
+				if yr > 0 {
+					if subtitle != "" {
+						subtitle += fmt.Sprintf(" (%d)", yr)
+					} else {
+						subtitle = fmt.Sprintf("%d", yr)
+					}
+				}
+				allItems = append(allItems, HouseholdInboxItem{
+					ID:                r.ID,
+					ItemKind:          store.ReceiptItemKindMediaRequest,
+					Status:            stLabel,
+					Title:             strings.TrimSpace(r.Title),
+					Subtitle:          subtitle,
+					RequesterUserID:   m.NumericID(),
+					RequesterUsername: m.Username,
+					ProfileID:         strings.TrimSpace(r.RequestedByProfileID),
+					Note:              strings.TrimSpace(r.OutcomeReason),
+					MediaType:         strings.TrimSpace(r.MediaType),
+					MediaYear:         yr,
+					CreatedAt:         strings.TrimSpace(r.CreatedAt),
+					CanDecide:         canDecideMedia && stLabel == "pending",
+					Receipt:           rcptPtr,
+					MediaRequest:      &reqView,
+				})
 			}
-			allItems = append(allItems, HouseholdInboxItem{
-				ID:                r.ID,
-				ItemKind:          store.ReceiptItemKindMediaRequest,
-				Status:            stLabel,
-				Title:             strings.TrimSpace(r.Title),
-				Subtitle:          subtitle,
-				RequesterUserID:   m.NumericID(),
-				RequesterUsername: m.Username,
-				ProfileID:         strings.TrimSpace(r.RequestedByProfileID),
-				Note:              strings.TrimSpace(r.OutcomeReason),
-				MediaType:         strings.TrimSpace(r.MediaType),
-				MediaYear:         yr,
-				CreatedAt:         strings.TrimSpace(r.CreatedAt),
-				CanDecide:         canDecideMedia && stLabel == "pending",
-				Receipt:           rcptPtr,
-				MediaRequest:      &reqView,
-			})
 		}
 	}
 

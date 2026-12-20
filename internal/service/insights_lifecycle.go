@@ -4443,6 +4443,9 @@ func (s *Service) sweepDetachedLifecyclesWithSnapshot(
 	liveSessions := cachedSessions
 	teardownMemberSessions := func(uid int, reason string) {
 		_, _ = cl.RevokeAllUserLoginSessions(ctx, uid, 0)
+		if !s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) || !s.hasSessionsSummaryScope(ctx) {
+			return
+		}
 		if !sessionsFetched {
 			sessionsFetched = true
 			if ls, _, err := cl.ListSessions(ctx); err == nil {
@@ -4905,6 +4908,9 @@ func (s *Service) BroadcastBinMessage(ctx context.Context, binID string, viewer 
 	}
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return BinBroadcastResult{}, errForbidden("Live Stream Controls are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Broadcasting messages to live streams"); err != nil {
+		return BinBroadcastResult{}, err
 	}
 	msg := strings.TrimSpace(in.Message)
 	if msg == "" {

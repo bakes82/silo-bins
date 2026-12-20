@@ -52,6 +52,7 @@ import {
 } from "@/components/ui/table";
 import { formatRelativeTime } from "@/lib/format";
 import { formatProfileOptionLabel, isProfileCappedOrChild } from "@/lib/profiles";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import { ShareShelfDialog } from "@/surfaces/bin/ShareShelfDialog";
@@ -255,6 +256,8 @@ export function BinCollectionsTab({
   onOpenHomeLayout,
 }: BinCollectionsTabProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canHomeSections = hasCap("home_sections");
   const { bin } = overview;
   const subGroups = overview.sub_groups ?? [];
   const isHelper = overview.viewer_role === "helper";
@@ -857,7 +860,7 @@ export function BinCollectionsTab({
                           </div>
                         </div>
 
-                        {!readOnly && onOpenHomeLayout && (
+                        {!readOnly && canHomeSections && onOpenHomeLayout && (
                           <Button
                             type="button"
                             size="sm"

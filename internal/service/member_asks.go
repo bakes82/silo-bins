@@ -365,6 +365,9 @@ func (s *Service) SearchMyBinCatalogForPass(ctx context.Context, viewer Viewer, 
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCatalogRead, "Catalog search"); err != nil {
+		return nil, err
+	}
 	if limit <= 0 || limit > 40 {
 		limit = 16
 	}
@@ -449,6 +452,12 @@ func (s *Service) CreateMyBinAsk(ctx context.Context, viewer Viewer, in MemberAs
 	var authCatalogItem *siloclient.CatalogItem
 	var titlePassHours int
 	if kind == store.MemberAskKindTitlePass {
+		if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCatalogRead, "Title pass requests"); err != nil {
+			return store.MemberAsk{}, err
+		}
+		if err := s.requireScope(ctx, siloclient.ScopeAdminUsersProfiles, "Title pass requests"); err != nil {
+			return store.MemberAsk{}, err
+		}
 		mediaID := strings.TrimSpace(in.MediaItemID)
 		if mediaID == "" {
 			return store.MemberAsk{}, errBadRequest("media_item_id is required for a title_pass ask.")

@@ -209,47 +209,50 @@ func (s *Service) GetMyBinDevices(ctx context.Context, viewer Viewer, limit, off
 	if err != nil {
 		return MemberDevicesView{}, err
 	}
-	actingProf, isPrimaryProfile, scopedProfileID := resolveMemberHubActingProfile(ctx, cl, viewer)
+	actingProf, isPrimaryProfile, scopedProfileID := s.resolveMemberHubActingProfile(ctx, cl, viewer)
+	canStopPlayback := s.hasScope(ctx, siloclient.ScopeAdminSessionsControl)
 
 	// 1. Active Playback strictly scoped to viewer.UserID (+ viewer.ProfileID if secondary).
 	activePlayback := make([]MemberActivePlaybackItem, 0)
-	if sessions, _, sessErr := cl.ListSessions(ctx); sessErr == nil {
-		for _, sess := range sessions {
-			if sess.NumericUserID() != viewer.UserID {
-				continue
-			}
-			if !isPrimaryProfile {
-				if scopedProfileID == "" || strings.TrimSpace(sess.ProfileID) != scopedProfileID {
+	if s.hasSessionsSummaryScope(ctx) {
+		if sessions, _, sessErr := cl.ListSessions(ctx); sessErr == nil {
+			for _, sess := range sessions {
+				if sess.NumericUserID() != viewer.UserID {
 					continue
 				}
+				if !isPrimaryProfile {
+					if scopedProfileID == "" || strings.TrimSpace(sess.ProfileID) != scopedProfileID {
+						continue
+					}
+				}
+				devKey, nick, cat := resolveDeviceDisplayInfo(bin, viewer.UserID, sess.DeviceID, sess.ClientName, sess.DevicePlatform)
+				devName := nick
+				if devName == "" {
+					devName = formatRawDeviceName(sess.DeviceID, sess.ClientName, sess.DevicePlatform)
+				}
+				state := "playing"
+				if sess.IsPaused {
+					state = "paused"
+				}
+				title := strings.TrimSpace(sess.DisplayTitle())
+				if title == "" {
+					title = "Active playback"
+				}
+				activePlayback = append(activePlayback, MemberActivePlaybackItem{
+					SessionID:      strings.TrimSpace(sess.SessionID),
+					Title:          title,
+					MediaType:      strings.TrimSpace(sess.MediaType),
+					ProfileID:      strings.TrimSpace(sess.ProfileID),
+					ProfileName:    strings.TrimSpace(sess.ProfileName),
+					DeviceKey:      devKey,
+					DeviceName:     devName,
+					ClientName:     strings.TrimSpace(sess.ClientName),
+					DeviceCategory: cat,
+					State:          state,
+					StartedAt:      strings.TrimSpace(sess.StartedAt),
+					CanStop:        canStopPlayback && strings.TrimSpace(sess.SessionID) != "",
+				})
 			}
-			devKey, nick, cat := resolveDeviceDisplayInfo(bin, viewer.UserID, sess.DeviceID, sess.ClientName, sess.DevicePlatform)
-			devName := nick
-			if devName == "" {
-				devName = formatRawDeviceName(sess.DeviceID, sess.ClientName, sess.DevicePlatform)
-			}
-			state := "playing"
-			if sess.IsPaused {
-				state = "paused"
-			}
-			title := strings.TrimSpace(sess.DisplayTitle())
-			if title == "" {
-				title = "Active playback"
-			}
-			activePlayback = append(activePlayback, MemberActivePlaybackItem{
-				SessionID:      strings.TrimSpace(sess.SessionID),
-				Title:          title,
-				MediaType:      strings.TrimSpace(sess.MediaType),
-				ProfileID:      strings.TrimSpace(sess.ProfileID),
-				ProfileName:    strings.TrimSpace(sess.ProfileName),
-				DeviceKey:      devKey,
-				DeviceName:     devName,
-				ClientName:     strings.TrimSpace(sess.ClientName),
-				DeviceCategory: cat,
-				State:          state,
-				StartedAt:      strings.TrimSpace(sess.StartedAt),
-				CanStop:        strings.TrimSpace(sess.SessionID) != "",
-			})
 		}
 	}
 	sort.Slice(activePlayback, func(i, j int) bool {
@@ -260,7 +263,7 @@ func (s *Service) GetMyBinDevices(ctx context.Context, viewer Viewer, limit, off
 	})
 
 	caps := MemberDevicesCapabilities{
-		CanStopOwnPlayback:   true,
+		CanStopOwnPlayback:   canStopPlayback,
 		IsPrimaryProfile:     isPrimaryProfile,
 		CanManageDeviceNames: isPrimaryProfile,
 	}
@@ -389,7 +392,10 @@ func (s *Service) StopMyPlaybackSession(ctx context.Context, viewer Viewer, sess
 	if err != nil {
 		return MemberStopPlaybackResult{}, err
 	}
-	_, isPrimaryProfile, scopedProfileID := resolveMemberHubActingProfile(ctx, cl, viewer)
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Stopping playback"); err != nil {
+		return MemberStopPlaybackResult{}, err
+	}
+	_, isPrimaryProfile, scopedProfileID := s.resolveMemberHubActingProfile(ctx, cl, viewer)
 
 	sessions, _, err := cl.ListSessions(ctx)
 	if err != nil {

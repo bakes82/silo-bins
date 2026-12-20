@@ -485,6 +485,9 @@ func (s *Service) PreviewFamilyShelf(
 	if !viewer.Admin && !scope.bin.AllowSharedCollections {
 		return FamilyShelfPreview{}, errForbidden("Shared Collections are disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCollections, "Shared shelf preview"); err != nil {
+		return FamilyShelfPreview{}, err
+	}
 
 	cache := newReconcileCache()
 	srcUserID, srcProfileID, srcCol, rawItems, err := resolveSourceCollectionForShelf(ctx, st, cl, scope, viewer, cache, in)
@@ -514,7 +517,7 @@ func (s *Service) PreviewFamilyShelf(
 	}
 
 	ratingByID := make(map[string]string, len(itemIDs))
-	if len(itemIDs) > 0 {
+	if len(itemIDs) > 0 && s.hasScope(ctx, siloclient.ScopeAdminUsersCatalogRead) {
 		if srcCatalog, cErr := cl.SearchProfileCatalog(ctx, srcUserID, srcProfileID, "", 40); cErr == nil {
 			for _, ci := range srcCatalog {
 				cid := strings.TrimSpace(ci.ContentID)
@@ -764,8 +767,16 @@ func (s *Service) ShareFamilyShelf(
 	if !viewer.Admin && !scope.bin.AllowSharedCollections {
 		return FamilyShelfShareResult{}, errForbidden("Shared Collections are disabled for this Bin.")
 	}
-	if in.PinToHome && !viewer.Admin && !scope.bin.AllowHomeLayout {
-		return FamilyShelfShareResult{}, errForbidden("Home Screen layout management is disabled for this Bin.")
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCollections, "Sharing shelves"); err != nil {
+		return FamilyShelfShareResult{}, err
+	}
+	if in.PinToHome {
+		if !viewer.Admin && !scope.bin.AllowHomeLayout {
+			return FamilyShelfShareResult{}, errForbidden("Home Screen layout management is disabled for this Bin.")
+		}
+		if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Pinning shared shelves to Home Screen"); err != nil {
+			return FamilyShelfShareResult{}, err
+		}
 	}
 
 	if expected := strings.TrimSpace(in.ExpectedPreviewVersion); expected != "" {

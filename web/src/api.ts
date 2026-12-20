@@ -103,6 +103,7 @@ import type {
   RoutineExceptionInput,
   RoutineExceptionView,
   ScheduledHomeLayout,
+  ServerCapabilities,
   ScheduledHomeLayoutInput,
   ScopedHomeLayoutUpsertInput,
   ScreenTimeBankConfig,
@@ -1237,6 +1238,15 @@ export const api = {
 
   // --- HH-18: Owner Service Health & Scheduled Maintenance Notices ---
   getOwnerHealth: () => apiFetch<ServiceHealthSummary>("/api/owner/health"),
+
+  // --- Issue #1: Silo API Key Scope Detection & On-Demand Refresh ---
+  getOwnerScopes: () => apiFetch<ServerCapabilities>("/api/owner/scopes"),
+
+  refreshOwnerScopes: () =>
+    apiFetch<ServerCapabilities>("/api/owner/scopes/refresh", {
+      method: "POST",
+      body: {},
+    }),
 
   listOwnerMaintenanceNotices: async (): Promise<MaintenanceNoticeView[]> => {
     const res = await apiFetch<{ items: MaintenanceNoticeView[] | null }>(

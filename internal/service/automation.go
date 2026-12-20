@@ -468,6 +468,9 @@ func (s *Service) CreateScheduledHomeLayout(ctx context.Context, binID string, v
 	if !viewer.Admin && !scope.bin.AllowHomeLayout {
 		return store.ScheduledHomeLayout{}, errForbidden("Default Home layout management is disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Scheduled Home layouts"); err != nil {
+		return store.ScheduledHomeLayout{}, err
+	}
 	sched, err := validateScheduledHomeLayoutInput(in)
 	if err != nil {
 		return store.ScheduledHomeLayout{}, err
@@ -505,6 +508,9 @@ func (s *Service) UpdateScheduledHomeLayout(ctx context.Context, binID, schedule
 	}
 	if !viewer.Admin && !scope.bin.AllowHomeLayout {
 		return store.ScheduledHomeLayout{}, errForbidden("Default Home layout management is disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Scheduled Home layouts"); err != nil {
+		return store.ScheduledHomeLayout{}, err
 	}
 	normalized, err := validateScheduledHomeLayoutInput(in)
 	if err != nil {
@@ -570,6 +576,9 @@ func (s *Service) DeleteScheduledHomeLayout(ctx context.Context, binID, schedule
 	if !viewer.Admin && !scope.bin.AllowHomeLayout {
 		return errForbidden("Default Home layout management is disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Scheduled Home layouts"); err != nil {
+		return err
+	}
 
 	var target store.ScheduledHomeLayout
 	found := false
@@ -631,6 +640,9 @@ func (s *Service) ActivateScheduledHomeLayout(ctx context.Context, binID, schedu
 	}
 	if !viewer.Admin && !scope.bin.AllowHomeLayout {
 		return HomeLayoutView{}, errForbidden("Default Home layout management is disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Scheduled Home layouts"); err != nil {
+		return HomeLayoutView{}, err
 	}
 	return s.activateScheduledHomeLayoutWithScope(ctx, st, cl, scope, scheduleID, viewer.UserID, viewer.UserName)
 }
@@ -729,6 +741,9 @@ func (s *Service) RestoreDefaultHomeLayout(ctx context.Context, binID string, vi
 	}
 	if !viewer.Admin && !scope.bin.AllowHomeLayout {
 		return HomeLayoutView{}, errForbidden("Default Home layout management is disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Home Screen layout management"); err != nil {
+		return HomeLayoutView{}, err
 	}
 	return s.restoreDefaultHomeLayoutWithScope(ctx, st, cl, scope, viewer.UserID, viewer.UserName)
 }
@@ -861,6 +876,9 @@ func (s *Service) syncScheduledHomeLayouts(ctx context.Context) int {
 }
 
 func (s *Service) syncScheduledHomeLayoutsWithSnapshot(ctx context.Context, st *store.Store, cl *siloclient.Client, snap *siloSnapshot) int {
+	if !s.hasScope(ctx, siloclient.ScopeAdminUsersSections) {
+		return 0
+	}
 	now := s.now().UTC()
 	transitions := 0
 
@@ -1407,6 +1425,9 @@ func (s *Service) CreateRequestAutoRule(ctx context.Context, binID string, viewe
 	if !viewer.Admin && !scope.bin.AllowRequestModeration {
 		return store.RequestAutoRule{}, errForbidden("Request moderation is disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminRequestsModerate, "Request auto-moderation rules"); err != nil {
+		return store.RequestAutoRule{}, err
+	}
 	rule, err := validateRequestAutoRuleInput(ctx, cl, scope, in)
 	if err != nil {
 		return store.RequestAutoRule{}, err
@@ -1444,6 +1465,9 @@ func (s *Service) UpdateRequestAutoRule(ctx context.Context, binID, ruleID strin
 	}
 	if !viewer.Admin && !scope.bin.AllowRequestModeration {
 		return store.RequestAutoRule{}, errForbidden("Request moderation is disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminRequestsModerate, "Request auto-moderation rules"); err != nil {
+		return store.RequestAutoRule{}, err
 	}
 	normalized, err := validateRequestAutoRuleInput(ctx, cl, scope, in)
 	if err != nil {
@@ -2292,6 +2316,9 @@ func (s *Service) PreviewRequestAutoRules(ctx context.Context, binID string, vie
 	if !viewer.Admin && !scope.bin.AllowRequestModeration {
 		return RequestAutoPreviewResult{}, errForbidden("Request moderation is disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminRequestsModerate, "Request auto-moderation rules"); err != nil {
+		return RequestAutoPreviewResult{}, err
+	}
 	allRequests, err := cl.ListRequests(ctx)
 	if err != nil {
 		return RequestAutoPreviewResult{}, err
@@ -2465,6 +2492,9 @@ func (s *Service) RunRequestAutoRulesNow(ctx context.Context, binID string, view
 	}
 	if !viewer.Admin && !scope.bin.AllowRequestModeration {
 		return RequestAutoEvalResult{}, errForbidden("Request moderation is disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminRequestsModerate, "Request auto-moderation rules"); err != nil {
+		return RequestAutoEvalResult{}, err
 	}
 	allRequests, err := cl.ListRequests(ctx)
 	if err != nil {
@@ -2698,6 +2728,9 @@ func (s *Service) evaluateAllBinRequestAutoRulesWithSnapshot(
 	cl *siloclient.Client,
 	snap *siloSnapshot,
 ) (approved, declined int, moderatedIDs map[string]bool) {
+	if !s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate) {
+		return 0, 0, nil
+	}
 	bins := st.ListBins()
 	eligible := make([]store.Bin, 0, len(bins))
 	for _, bin := range bins {

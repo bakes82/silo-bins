@@ -349,6 +349,9 @@ func (s *Service) CreateFinishCurrentItemException(
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return store.FinishCurrentItemException{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Finish current item exceptions"); err != nil {
+		return store.FinishCurrentItemException{}, err
+	}
 	defer s.invalidateReadCache()
 
 	if in.IsLive {
@@ -555,6 +558,9 @@ func (s *Service) RevokeFinishCurrentItemException(ctx context.Context, binID, e
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return store.FinishCurrentItemException{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Finish current item exceptions"); err != nil {
+		return store.FinishCurrentItemException{}, err
+	}
 	defer s.invalidateReadCache()
 
 	now := s.now().UTC()
@@ -628,6 +634,9 @@ func (s *Service) PreviewMovieNight(ctx context.Context, binID string, viewer Vi
 	if err != nil {
 		return MovieNightPreviewResult{}, err
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCatalogRead, "Group watch pass preview"); err != nil {
+		return MovieNightPreviewResult{}, err
+	}
 	terms := s.currentTerms()
 
 	if len(in.Targets) == 0 {
@@ -653,10 +662,16 @@ func (s *Service) PreviewMovieNight(ctx context.Context, binID string, viewer Vi
 	loc := loadRuleLocation(tz)
 	endsLabel := formatTransitionLabel(endsAt, now, loc)
 
-	sessions, _, sessErr := cl.ListSessions(ctx)
+	var sessions []siloclient.PlaybackSession
+	var sessErr error
+	if s.hasSessionsSummaryScope(ctx) {
+		sessions, _, sessErr = cl.ListSessions(ctx)
+	} else {
+		sessErr = errors.New("sessions summary scope not granted")
+	}
 	sessionsOK := sessErr == nil
 	liveSec := s.snapshotLiveSessions()
-	loader := newHistoryLoader(cl)
+	loader := s.newHistoryLoader(ctx, cl)
 	baseRuleEvals := make([]ruleEval, 0, len(rules))
 	for _, r := range rules {
 		if r.Enabled {
@@ -875,6 +890,14 @@ func (s *Service) CreateMovieNight(ctx context.Context, binID string, viewer Vie
 	}
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return store.MovieNightEvent{}, errForbidden("Live Stream Controls are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCatalogRead, "Group watch pass"); err != nil {
+		return store.MovieNightEvent{}, err
+	}
+	if in.UnlockTitle {
+		if err := s.requireScope(ctx, siloclient.ScopeAdminUsersProfiles, "Title unlock passes"); err != nil {
+			return store.MovieNightEvent{}, err
+		}
 	}
 	defer s.invalidateReadCache()
 	terms := s.currentTerms()

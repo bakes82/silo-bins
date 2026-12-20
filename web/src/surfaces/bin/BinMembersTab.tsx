@@ -52,6 +52,7 @@ import {
   formatLimit,
   formatQuality,
 } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import { FamilySetupPanel } from "@/surfaces/bin/FamilySetupPanel";
@@ -89,6 +90,10 @@ export function BinMembersTab({
   onRefresh,
 }: BinMembersTabProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canSubgroups = hasCap("subgroups");
+  const canInvitations = hasCap("invitations");
+  const canProfiles = hasCap("profiles");
   const { bin, parent_group: parent } = overview;
   const subGroups = overview.sub_groups ?? [];
   const members = overview.members ?? [];
@@ -363,10 +368,19 @@ export function BinMembersTab({
 
   const seatsFull = bin.max_accounts > 0 && members.length >= bin.max_accounts;
 
-  const memberTabs: ReadonlyArray<SegmentedTabItem<MembersSubTab>> = useMemo(
-    () => [
+  const memberTabs: ReadonlyArray<SegmentedTabItem<MembersSubTab>> = useMemo(() => {
+    const items: SegmentedTabItem<MembersSubTab>[] = [
       { value: "members", label: "Members", icon: Users, badge: members.length },
-      { value: "subbins", label: terms.subgroup_plural, icon: Layers, badge: subGroups.length },
+    ];
+    if (canSubgroups) {
+      items.push({
+        value: "subbins",
+        label: terms.subgroup_plural,
+        icon: Layers,
+        badge: subGroups.length,
+      });
+    }
+    items.push(
       {
         value: "team",
         label: `${terms.manager_role} & ${terms.helper_role}s`,
@@ -374,16 +388,23 @@ export function BinMembersTab({
         badge: managerEntries.length,
       },
       { value: "devices", label: "Devices", icon: MonitorSmartphone },
-    ],
-    [
-      members.length,
-      subGroups.length,
-      managerEntries.length,
-      terms.subgroup_plural,
-      terms.manager_role,
-      terms.helper_role,
-    ],
-  );
+    );
+    return items;
+  }, [
+    canSubgroups,
+    members.length,
+    subGroups.length,
+    managerEntries.length,
+    terms.subgroup_plural,
+    terms.manager_role,
+    terms.helper_role,
+  ]);
+
+  useEffect(() => {
+    if (!canSubgroups && activeTab === "subbins") {
+      setActiveTab("members");
+    }
+  }, [canSubgroups, activeTab]);
 
   return (
     <div className="space-y-6">
@@ -406,14 +427,16 @@ export function BinMembersTab({
             </Button>
             {canManageStructure && (
               <>
-                <Button
-                  variant="secondary"
-                  disabled={seatsFull}
-                  onClick={() => setGuestPassOpen(true)}
-                >
-                  <QrCode className="h-4 w-4" />
-                  QR {terms.guest_pass}
-                </Button>
+                {canInvitations && (
+                  <Button
+                    variant="secondary"
+                    disabled={seatsFull}
+                    onClick={() => setGuestPassOpen(true)}
+                  >
+                    <QrCode className="h-4 w-4" />
+                    QR {terms.guest_pass}
+                  </Button>
+                )}
                 <Button
                   disabled={seatsFull}
                   onClick={() => {
@@ -622,14 +645,16 @@ export function BinMembersTab({
                                   {extendingMemberId === m.id ? "..." : "+7d"}
                                 </Button>
                               )}
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setProfilesMember(m)}
-                              >
-                                <KeyRound className="h-3.5 w-3.5" />
-                                {isHelper ? "View Profiles" : "Profiles & PIN"}
-                              </Button>
+                              {canProfiles && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setProfilesMember(m)}
+                                >
+                                  <KeyRound className="h-3.5 w-3.5" />
+                                  {isHelper ? "View Profiles" : "Profiles & PIN"}
+                                </Button>
+                              )}
                               {!readOnly && m.role !== "admin" && !m.is_owner && (
                                 <Button
                                   size="icon-sm"

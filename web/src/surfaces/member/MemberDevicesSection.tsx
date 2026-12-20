@@ -32,6 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import type {
   MemberActivePlaybackItem,
   MemberDevicesView,
@@ -61,6 +62,9 @@ export function MemberDevicesSection({
   profileKey,
   onStatusChanged,
 }: MemberDevicesSectionProps) {
+  const { hasCap } = useServerCapabilities();
+  const canSessionsSummary = hasCap("monitor_read") || hasCap("sessions_summary");
+  const canSessionsControl = hasCap("sessions_control");
   const [data, setData] = useState<MemberDevicesView | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -205,8 +209,9 @@ export function MemberDevicesSection({
       {error && <ErrorBanner message={error} onRetry={() => void load(true)} />}
 
       {/* 1. Active Playback */}
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {canSessionsSummary && (
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               <Play className="text-primary h-4 w-4" />
@@ -290,7 +295,7 @@ export function MemberDevicesSection({
                       </div>
                     </div>
 
-                    {item.can_stop && (
+                    {canSessionsControl && item.can_stop && (
                       <Button
                         type="button"
                         size="sm"
@@ -313,7 +318,8 @@ export function MemberDevicesSection({
             </div>
           )}
         </CardContent>
-      </Card>
+        </Card>
+      )}
 
       {/* 2. Signed-In Devices (Primary profile only; explained calmly for secondary/child profiles) */}
       <Card>

@@ -27,6 +27,7 @@ import {
   formatRelativeTime,
   safeHttpUrl,
 } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import type { DecisionReceipt, MyBinStatusView, NewArrivalItem } from "@/types";
@@ -216,6 +217,8 @@ export function MemberHomeSection({
   refreshing,
 }: MemberHomeSectionProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canTitlePassAndArrivals = hasCap("catalog_read") && hasCap("profiles");
   const policy = status.effective_policy;
   const qa = status.quick_actions;
   const newThisWeek = status.new_this_week ?? [];
@@ -267,7 +270,7 @@ export function MemberHomeSection({
           </Button>
         )}
 
-        {qa.can_ask_title_pass && (
+        {canTitlePassAndArrivals && qa.can_ask_title_pass && (
           <Button
             type="button"
             variant={qa.can_ask_extra_time || qa.can_redeem_time_bank ? "outline" : "default"}
@@ -407,36 +410,38 @@ export function MemberHomeSection({
       )}
 
       {/* 4. New Arrivals (profile-filtered arrivals) */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Sparkles className="text-primary h-4 w-4" />
-              {terms.new_arrivals}
-            </CardTitle>
-            <CardDescription>
-              Recent movies and episodes available to your profile.
-            </CardDescription>
-          </div>
-          <Button type="button" size="xs" variant="ghost" onClick={onOpenLibraryTab}>
-            {terms.insights} &amp; {terms.collection_plural}
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {newThisWeek.length === 0 ? (
-            <p className="text-muted-foreground py-4 text-xs">
-              Nothing newly added in the last 7 days for your profile yet — check back soon or open{" "}
-              {terms.insights} &amp; {terms.collection_plural} to explore curated shelves.
-            </p>
-          ) : (
-            <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
-              {newThisWeek.map((item) => (
-                <NewArrivalCard key={item.content_id} item={item} />
-              ))}
+      {canTitlePassAndArrivals && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Sparkles className="text-primary h-4 w-4" />
+                {terms.new_arrivals}
+              </CardTitle>
+              <CardDescription>
+                Recent movies and episodes available to your profile.
+              </CardDescription>
             </div>
-          )}
-        </CardContent>
-      </Card>
+            <Button type="button" size="xs" variant="ghost" onClick={onOpenLibraryTab}>
+              {terms.insights} &amp; {terms.collection_plural}
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {newThisWeek.length === 0 ? (
+              <p className="text-muted-foreground py-4 text-xs">
+                Nothing newly added in the last 7 days for your profile yet — check back soon or open{" "}
+                {terms.insights} &amp; {terms.collection_plural} to explore curated shelves.
+              </p>
+            ) : (
+              <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+                {newThisWeek.map((item) => (
+                  <NewArrivalCard key={item.content_id} item={item} />
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

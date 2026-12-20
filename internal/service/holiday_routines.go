@@ -512,6 +512,9 @@ func (s *Service) CreateRoutineException(ctx context.Context, binID string, view
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return RoutineExceptionView{}, errForbidden(fmt.Sprintf("Live Stream Controls are disabled for this %s.", terms.GroupSingular))
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Schedule exceptions"); err != nil {
+		return RoutineExceptionView{}, err
+	}
 	defer s.invalidateReadCache()
 
 	name := strings.TrimSpace(in.Name)

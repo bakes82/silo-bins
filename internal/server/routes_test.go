@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/fstest"
@@ -17,6 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/bakes82/silo-bins/internal/service"
+	"github.com/bakes82/silo-bins/internal/siloclient"
 	"github.com/bakes82/silo-bins/internal/store"
 )
 
@@ -2954,6 +2956,183 @@ func TestOwnerTerminologyRoutes(t *testing.T) {
 		boot.Terminology.Terms.Broadcast != "Megaphone" ||
 		boot.Terminology.Terms.Insights != "Insights" {
 		t.Fatalf("bootstrap terminology mismatch after PUT: %+v", boot.Terminology)
+	}
+}
+
+func TestOwnerScopesAndRouteGating(t *testing.T) {
+	var mu sync.Mutex
+	allowCollections := false
+
+	g10 := "10"
+	siloSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		colsAllowed := allowCollections
+		mu.Unlock()
+
+		p := r.URL.Path
+		switch {
+		case p == "/api/v2/admin/api-keys/current":
+			w.WriteHeader(http.StatusNotFound)
+		case p == "/api/v2/admin/users/0/profiles/0/collections":
+			if !colsAllowed {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+		case p == "/api/v2/admin/users/0/profiles/0/sections":
+			w.WriteHeader(http.StatusForbidden)
+		case r.Method == http.MethodGet && p == "/api/v2/admin/access-groups":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"items": []siloclient.AccessGroup{{ID: "10", Name: "Oakwood", GroupMaxStreams: 4, MaxStreams: 2}},
+				"page":  map[string]any{"has_more": false},
+			})
+		case r.Method == http.MethodGet && p == "/api/v2/admin/access-groups/10":
+			_ = json.NewEncoder(w).Encode(siloclient.AccessGroup{ID: "10", Name: "Oakwood", GroupMaxStreams: 4, MaxStreams: 2})
+		case r.Method == http.MethodGet && p == "/api/v2/admin/users":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"items": []siloclient.AdminUser{
+					{ID: "1", Username: "owner", Role: "admin", IsOwner: true, Enabled: true},
+					{ID: "2", Username: "sarah", Role: "user", Enabled: true, AccessGroupID: &g10},
+				},
+				"page": map[string]any{"has_more": false},
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer siloSrv.Close()
+
+	svc, err := service.New(service.Config{SiloBaseURL: siloSrv.URL, APIKey: "k", DataDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	srv := New(svc)
+
+	ownerHeaders := map[string]string{
+		"X-Silo-User-Id":         "1",
+		"X-Silo-User-Role":       "admin",
+		"X-Silo-User-Name":       "owner",
+		"X-Silo-Profile-Primary": "true",
+	}
+	managerHeaders := map[string]string{
+		"X-Silo-User-Id":         "2",
+		"X-Silo-User-Role":       "user",
+		"X-Silo-User-Name":       "sarah",
+		"X-Silo-Profile-Primary": "true",
+	}
+
+	// Create a Bin so we can test Bin mutation routes.
+	createBinResp, err := srv.Handle(context.Background(), &pluginv1.HandleHTTPRequest{
+		Method:  "POST",
+		Path:    "/api/owner/bins",
+		Headers: ownerHeaders,
+		Body:    []byte(`{"name":"Oakwood","access_group_id":10,"manager_user_ids":[2],"max_accounts":8,"allow_shared_collections":true,"allow_home_layout":true}`),
+	})
+	if err != nil || createBinResp.StatusCode != http.StatusCreated {
+		t.Fatalf("POST /api/owner/bins = %+v err=%v", createBinResp, err)
+	}
+	var createdBin store.Bin
+	if err := json.Unmarshal(createBinResp.Body, &createdBin); err != nil {
+		t.Fatalf("unmarshal createdBin: %v", err)
+	}
+
+	// 1. GET /api/bootstrap reports server_capabilities with collections=false, home_sections=false.
+	bootResp, err := srv.Handle(context.Background(), &pluginv1.HandleHTTPRequest{
+		Method:  "GET",
+		Path:    "/api/bootstrap",
+		Headers: managerHeaders,
+	})
+	if err != nil || bootResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/bootstrap = %+v err=%v", bootResp, err)
+	}
+	var boot service.BootstrapResponse
+	if err := json.Unmarshal(bootResp.Body, &boot); err != nil {
+		t.Fatalf("unmarshal bootstrap: %v", err)
+	}
+	if !boot.ServerCapabilities.Checked || boot.ServerCapabilities.Collections || boot.ServerCapabilities.HomeSections || !boot.ServerCapabilities.Users {
+		t.Fatalf("unexpected bootstrap server_capabilities: %+v", boot.ServerCapabilities)
+	}
+
+	// 2. GET /api/owner/health includes server_capabilities.
+	healthResp, err := srv.Handle(context.Background(), &pluginv1.HandleHTTPRequest{
+		Method:  "GET",
+		Path:    "/api/owner/health",
+		Headers: ownerHeaders,
+	})
+	if err != nil || healthResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/owner/health = %+v err=%v", healthResp, err)
+	}
+	var health service.ServiceHealthSummary
+	if err := json.Unmarshal(healthResp.Body, &health); err != nil {
+		t.Fatalf("unmarshal health: %v", err)
+	}
+	if !health.ServerCapabilities.Checked || health.ServerCapabilities.Collections || health.ServerCapabilities.HomeSections {
+		t.Fatalf("unexpected owner health server_capabilities: %+v", health.ServerCapabilities)
+	}
+
+	// 3. Non-admin receives 403 on GET /api/owner/scopes and POST /api/owner/scopes/refresh.
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/owner/scopes"},
+		{"POST", "/api/owner/scopes/refresh"},
+	} {
+		resp, err := srv.Handle(context.Background(), &pluginv1.HandleHTTPRequest{
+			Method:  tc.method,
+			Path:    tc.path,
+			Headers: managerHeaders,
+		})
+		if err != nil || resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("non-admin %s %s = %+v err=%v, want 403", tc.method, tc.path, resp, err)
+		}
+	}
+
+	// 4. Mutation route returns 403 naming the missing scope.
+	colResp, err := srv.Handle(context.Background(), &pluginv1.HandleHTTPRequest{
+		Method:  "POST",
+		Path:    "/api/bins/" + createdBin.ID + "/collections",
+		Headers: managerHeaders,
+		Body:    []byte(`{"title":"Weekend"}`),
+	})
+	if err != nil || colResp.StatusCode != http.StatusForbidden || !strings.Contains(string(colResp.Body), siloclient.ScopeAdminUsersCollections) {
+		t.Fatalf("POST collections without scope = status=%d body=%s err=%v", colResp.StatusCode, string(colResp.Body), err)
+	}
+
+	// 5. Grant collections scope and call POST /api/owner/scopes/refresh -> immediate update!
+	mu.Lock()
+	allowCollections = true
+	mu.Unlock()
+
+	refreshResp, err := srv.Handle(context.Background(), &pluginv1.HandleHTTPRequest{
+		Method:  "POST",
+		Path:    "/api/owner/scopes/refresh",
+		Headers: ownerHeaders,
+	})
+	if err != nil || refreshResp.StatusCode != http.StatusOK {
+		t.Fatalf("POST /api/owner/scopes/refresh = %+v err=%v", refreshResp, err)
+	}
+	var refreshed service.ServerCapabilities
+	if err := json.Unmarshal(refreshResp.Body, &refreshed); err != nil {
+		t.Fatalf("unmarshal refreshed caps: %v", err)
+	}
+	if !refreshed.Collections || refreshed.HomeSections {
+		t.Fatalf("expected Collections=true HomeSections=false after refresh, got %+v", refreshed)
+	}
+
+	// GET /api/owner/scopes reflects refreshed state.
+	getScopesResp, err := srv.Handle(context.Background(), &pluginv1.HandleHTTPRequest{
+		Method:  "GET",
+		Path:    "/api/owner/scopes",
+		Headers: ownerHeaders,
+	})
+	if err != nil || getScopesResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/owner/scopes = %+v err=%v", getScopesResp, err)
+	}
+	var gotCaps service.ServerCapabilities
+	if err := json.Unmarshal(getScopesResp.Body, &gotCaps); err != nil {
+		t.Fatalf("unmarshal GET scopes: %v", err)
+	}
+	if !gotCaps.Collections {
+		t.Fatalf("expected GET /api/owner/scopes Collections=true, got %+v", gotCaps)
 	}
 }
 

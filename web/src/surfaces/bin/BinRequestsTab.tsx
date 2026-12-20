@@ -48,6 +48,7 @@ import { Label } from "@/components/ui/label";
 import { SegmentedTabs, type SegmentedTabItem } from "@/components/ui/segmented-tabs";
 import { Switch } from "@/components/ui/switch";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import { RequestAutoRuleDialog } from "@/surfaces/bin/RequestAutoRuleDialog";
@@ -344,12 +345,14 @@ function getPreviewReasons(match: RequestAutoPreviewMatch): string[] {
 
 export function BinRequestsTab({ overview, isAdmin, onRefresh }: BinRequestsTabProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canRequestsModerateScope = hasCap("requests_moderate");
   const { bin, parent_group: parentGroup } = overview;
   const subGroups = useMemo(() => overview.sub_groups ?? [], [overview.sub_groups]);
   const members = useMemo(() => overview.members ?? [], [overview.members]);
   const readOnly = overview.read_only_profile;
   const isHelper = overview.viewer_role === "helper";
-  const canModerate = !readOnly && (isAdmin || bin.allow_request_moderation);
+  const canModerate = !readOnly && canRequestsModerateScope && (isAdmin || bin.allow_request_moderation);
   const canResolveAsks = !readOnly;
   const canManageAutoRules = canModerate && !isHelper;
 
@@ -384,7 +387,15 @@ export function BinRequestsTab({ overview, isAdmin, onRefresh }: BinRequestsTabP
   const [previewResult, setPreviewResult] = useState<RequestAutoPreviewResult | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
-  const canViewAutoRules = !isHelper && (isAdmin || bin.allow_request_moderation);
+  const canViewAutoRules =
+    canRequestsModerateScope && !isHelper && (isAdmin || bin.allow_request_moderation);
+
+  useEffect(() => {
+    if (!canRequestsModerateScope) {
+      if (activeTab === "rules") setActiveTab("inbox");
+      if (inboxTypeFilter === "media") setInboxTypeFilter("all");
+    }
+  }, [canRequestsModerateScope, activeTab, inboxTypeFilter]);
 
   const load = useCallback(async () => {
     const reqId = ++requestIdRef.current;
@@ -815,11 +826,13 @@ export function BinRequestsTab({ overview, isAdmin, onRefresh }: BinRequestsTabP
     },
   ];
 
-  const inboxTypeTabs: ReadonlyArray<SegmentedTabItem<InboxTypeFilter>> = [
+  const inboxTypeTabs: SegmentedTabItem<InboxTypeFilter>[] = [
     { value: "all", label: "All", badge: inboxCounts.allForStatus },
     { value: "asks", label: "Time & Title Asks", badge: inboxCounts.asksTotal },
-    { value: "media", label: "Media Requests", badge: inboxCounts.mediaTotal },
   ];
+  if (canRequestsModerateScope) {
+    inboxTypeTabs.push({ value: "media", label: "Media Requests", badge: inboxCounts.mediaTotal });
+  }
 
   const previewMatches = previewResult?.items ?? [];
   const previewApproveCount = previewMatches.filter(

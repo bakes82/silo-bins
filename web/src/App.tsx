@@ -10,6 +10,7 @@ import {
   UnconfiguredScreen,
 } from "@/components/StateScreens";
 import { Toaster } from "@/components/ui/sonner";
+import { CapabilitiesProvider } from "@/lib/capabilities";
 import { TerminologyProvider } from "@/lib/terminology";
 import {
   isFamilySection,
@@ -78,6 +79,7 @@ export function App() {
   const [lastSettingsByBin, setLastSettingsByBin] = useState<Record<string, SettingsSubSection>>(
     {},
   );
+  const [pendingOwnerTab, setPendingOwnerTab] = useState<"health" | undefined>(undefined);
 
   const rememberSubSection = useCallback((next: NavView) => {
     if (next.surface !== "manager") return;
@@ -256,43 +258,55 @@ export function App() {
   }
 
   return (
-    <TerminologyProvider initial={bootstrap.terminology}>
-      <BinsShell
-        bootstrap={bootstrap}
-        view={view}
-        selectedBinId={selectedBinId}
-        binOverview={binOverview}
-        rememberedFamilySection={lastFamilyByBin[selectedBinId] ?? "members"}
-        rememberedSettingsSection={lastSettingsByBin[selectedBinId] ?? "collections"}
-        onSelectView={navigate}
-        onSelectBin={setSelectedBinId}
-      >
-        {view.surface === "owner" && (
-          <OwnerSetup
-            section={view.section}
-            onManageBin={(binId) =>
-              navigate({ surface: "manager", binId, section: "overview" })
-            }
-            onBinsMutated={() => loadBootstrap(false)}
-          />
-        )}
+    <CapabilitiesProvider initial={bootstrap.server_capabilities}>
+      <TerminologyProvider initial={bootstrap.terminology}>
+        <BinsShell
+          bootstrap={bootstrap}
+          view={view}
+          selectedBinId={selectedBinId}
+          binOverview={binOverview}
+          rememberedFamilySection={lastFamilyByBin[selectedBinId] ?? "members"}
+          rememberedSettingsSection={lastSettingsByBin[selectedBinId] ?? "collections"}
+          onSelectView={navigate}
+          onSelectBin={setSelectedBinId}
+        >
+          {view.surface === "owner" && (
+            <OwnerSetup
+              section={view.section}
+              initialTab={pendingOwnerTab}
+              onConsumeInitialTab={() => setPendingOwnerTab(undefined)}
+              onManageBin={(binId) =>
+                navigate({ surface: "manager", binId, section: "overview" })
+              }
+              onBinsMutated={() => loadBootstrap(false)}
+            />
+          )}
 
-        {view.surface === "manager" && (
-          <BinConsole
-            binId={view.binId}
-            section={view.section}
-            viewer={bootstrap.viewer}
-            onOverviewLoaded={setBinOverview}
-            onNavigateSection={(sec) =>
-              navigate({ surface: "manager", binId: view.binId, section: sec })
-            }
-          />
-        )}
+          {view.surface === "manager" && (
+            <BinConsole
+              binId={view.binId}
+              section={view.section}
+              viewer={bootstrap.viewer}
+              onOverviewLoaded={setBinOverview}
+              onNavigateSection={(sec) =>
+                navigate({ surface: "manager", binId: view.binId, section: sec })
+              }
+              onOpenOwnerHealth={
+                bootstrap.viewer.admin
+                  ? () => {
+                      setPendingOwnerTab("health");
+                      navigate({ surface: "owner", section: "bins" });
+                    }
+                  : undefined
+              }
+            />
+          )}
 
-        {view.surface === "member" && <MemberHub viewer={bootstrap.viewer} />}
-      </BinsShell>
-      <Toaster />
-    </TerminologyProvider>
+          {view.surface === "member" && <MemberHub viewer={bootstrap.viewer} />}
+        </BinsShell>
+        <Toaster />
+      </TerminologyProvider>
+    </CapabilitiesProvider>
   );
 }
 

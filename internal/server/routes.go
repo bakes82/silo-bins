@@ -75,7 +75,13 @@ func New(svc *service.Service) *Server {
 
 func (s *Server) TestConfiguration(ctx context.Context, req *pluginv1.TestConfigurationRequest) (*pluginv1.TestConfigurationResponse, error) {
 	cfg := ParseConfig(req.GetConfig())
-	ok, msg := service.TestConfiguration(ctx, cfg)
+	var ok bool
+	var msg string
+	if s.svc != nil {
+		ok, msg = s.svc.CheckConfiguration(ctx, cfg)
+	} else {
+		ok, msg = service.TestConfiguration(ctx, cfg)
+	}
 	return &pluginv1.TestConfigurationResponse{
 		Ok:      ok,
 		Message: msg,
@@ -203,6 +209,13 @@ func (s *Server) dispatchAPI(ctx context.Context, method, path string, req *plug
 		// HH-18: Owner Service Health & Scheduled Maintenance Notices
 		case len(segs) == 3 && segs[2] == "health" && method == http.MethodGet:
 			out, err := s.svc.GetOwnerServiceHealth(ctx, viewer)
+			return respond(http.StatusOK, out, err)
+		// Issue #1: Silo API Key Scopes Detection & On-Demand Refresh
+		case len(segs) == 3 && segs[2] == "scopes" && method == http.MethodGet:
+			out, err := s.svc.GetOwnerServerCapabilities(ctx, viewer)
+			return respond(http.StatusOK, out, err)
+		case len(segs) == 4 && segs[2] == "scopes" && segs[3] == "refresh" && method == http.MethodPost:
+			out, err := s.svc.RefreshServerCapabilities(ctx, viewer)
 			return respond(http.StatusOK, out, err)
 		case len(segs) == 3 && segs[2] == "maintenance-notices" && method == http.MethodGet:
 			out, err := s.svc.ListOwnerMaintenanceNotices(ctx, viewer)

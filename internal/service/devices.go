@@ -380,7 +380,7 @@ func (s *Service) observeBinDevicesWithCacheLocked(
 		keepKeys := make(map[string]bool)
 
 		historyIncomplete := false
-		if cl != nil {
+		if cl != nil && s.hasScope(ctx, siloclient.ScopeAdminMonitorRead) {
 			since30d := now.Add(-30 * 24 * time.Hour)
 			for _, member := range scope.members {
 				uid := member.NumericID()

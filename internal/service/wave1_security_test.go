@@ -178,6 +178,10 @@ func TestF02_FreshETagRevalidatesUserAndSubgroupAndLifecycle(t *testing.T) {
 				_ = json.NewEncoder(w).Encode(g)
 				return
 			}
+			if gid <= 0 {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
 			rf.groupMutations++
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(rf.detailGroups[gid])

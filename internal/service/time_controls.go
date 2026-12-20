@@ -668,8 +668,9 @@ type historyFetchResult struct {
 }
 
 type historyLoader struct {
-	cl    *siloclient.Client
-	cache map[historyQueryKey]historyFetchResult
+	cl       *siloclient.Client
+	cache    map[historyQueryKey]historyFetchResult
+	disabled bool
 }
 
 func newHistoryLoader(cl *siloclient.Client) *historyLoader {
@@ -679,7 +680,18 @@ func newHistoryLoader(cl *siloclient.Client) *historyLoader {
 	}
 }
 
+func (s *Service) newHistoryLoader(ctx context.Context, cl *siloclient.Client) *historyLoader {
+	return &historyLoader{
+		cl:       cl,
+		cache:    make(map[historyQueryKey]historyFetchResult),
+		disabled: !s.hasScope(ctx, siloclient.ScopeAdminMonitorRead),
+	}
+}
+
 func (hl *historyLoader) fetchSingle(ctx context.Context, uid int, pid string, weekStart time.Time) historyFetchResult {
+	if hl.disabled {
+		return historyFetchResult{}
+	}
 	key := historyQueryKey{
 		userID:    uid,
 		profileID: pid,
@@ -1485,11 +1497,18 @@ func (s *Service) RunWatchdogTickWithResult(ctx context.Context) WatchdogTickRes
 
 	cursor := s.watchdogBinCursor.Add(1) - 1
 
+	canSessions := s.hasSessionsSummaryScope(ctx)
+	canSessionsControl := s.hasScope(ctx, siloclient.ScopeAdminSessionsControl)
+	canMonitor := s.hasScope(ctx, siloclient.ScopeAdminMonitorRead)
+	canCollections := s.hasScope(ctx, siloclient.ScopeAdminUsersCollections)
+	canHomeSections := s.hasScope(ctx, siloclient.ScopeAdminUsersSections)
+	canRequests := s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate)
+
 	// Fetch ONLY core groups/users/sessions up front with a bounded budget;
 	// defer ListRequests to Stage 3 (non-critical) so slow request endpoints
 	// cannot delay timed-pass expiry or time-control enforcement.
 	snapCtx, snapCancel := splitStageBudget(ctx, 0.25, 5*time.Second)
-	snap, snapErr := fetchSiloSnapshot(snapCtx, cl, true, false)
+	snap, snapErr := fetchSiloSnapshot(snapCtx, cl, canSessions, false)
 	snapCancel()
 	s.recordUpstreamHealth(s.now(), snapErr)
 	if snapErr != nil {
@@ -1516,25 +1535,30 @@ func (s *Service) RunWatchdogTickWithResult(ctx context.Context) WatchdogTickRes
 	stage1Cancel()
 
 	// STAGE 2 (SAFETY-CRITICAL): Time-Control Enforcement with fair round-robin
-	// scheduling and per-Bin budgets.
-	stage2Ctx, stage2Cancel := splitStageBudget(ctx, 0.50, 8*time.Second)
-	enforceRes, s2Skipped, s2Deadline, s2Err := s.enforceTimeControlsWithOptions(stage2Ctx, st, cl, snap, cursor)
-	stage2Cancel()
-	if s2Err != nil {
-		s.recordWatchdogTickHealth(s.now(), s2Err)
-	} else if s2Deadline {
-		s.recordWatchdogTickHealth(s.now(), errors.New("watchdog enforcement stage exceeded deadline"))
+	// scheduling and per-Bin budgets (skipped cleanly when sessions control or
+	// session visibility scopes are intentionally withheld).
+	if canSessions && canSessionsControl {
+		stage2Ctx, stage2Cancel := splitStageBudget(ctx, 0.50, 8*time.Second)
+		enforceRes, s2Skipped, s2Deadline, s2Err := s.enforceTimeControlsWithOptions(stage2Ctx, st, cl, snap, cursor)
+		stage2Cancel()
+		if s2Err != nil {
+			s.recordWatchdogTickHealth(s.now(), s2Err)
+		} else if s2Deadline {
+			s.recordWatchdogTickHealth(s.now(), errors.New("watchdog enforcement stage exceeded deadline"))
+		} else {
+			s.recordWatchdogTickHealth(s.now(), nil)
+		}
+		res.TimeWarningsSent = enforceRes.WarningsSent
+		res.TimeSessionsStopped = enforceRes.SessionsStopped
+		res.SkippedBins = appendUniqueBinIDs(res.SkippedBins, s2Skipped...)
+		if s2Deadline {
+			res.DeadlineExceeded = true
+		}
+		if enforceRes.SessionsStopped > 0 {
+			s.invalidateReadCache()
+		}
 	} else {
 		s.recordWatchdogTickHealth(s.now(), nil)
-	}
-	res.TimeWarningsSent = enforceRes.WarningsSent
-	res.TimeSessionsStopped = enforceRes.SessionsStopped
-	res.SkippedBins = appendUniqueBinIDs(res.SkippedBins, s2Skipped...)
-	if s2Deadline {
-		res.DeadlineExceeded = true
-	}
-	if enforceRes.SessionsStopped > 0 {
-		s.invalidateReadCache()
 	}
 
 	// STAGE 3 (NON-CRITICAL): Only run while overall tick context still has budget.
@@ -1547,22 +1571,24 @@ func (s *Service) RunWatchdogTickWithResult(ctx context.Context) WatchdogTickRes
 		return res
 	}
 
-	devProcessed, devSkipped, devDeadline := s.observeBinDevicesAndBankRolloversWithSnapshot(ctx, st, cl, snap, cursor)
-	res.DevicesProcessed = devProcessed
-	res.SkippedBins = appendUniqueBinIDs(res.SkippedBins, devSkipped...)
-	if devDeadline {
-		res.DeadlineExceeded = true
+	if canMonitor {
+		devProcessed, devSkipped, devDeadline := s.observeBinDevicesAndBankRolloversWithSnapshot(ctx, st, cl, snap, cursor)
+		res.DevicesProcessed = devProcessed
+		res.SkippedBins = appendUniqueBinIDs(res.SkippedBins, devSkipped...)
+		if devDeadline {
+			res.DeadlineExceeded = true
+		}
 	}
 
-	if ctx.Err() == nil {
+	if ctx.Err() == nil && canCollections {
 		res.MirrorCleanupsDone = s.sweepPendingMirrorCleanupsWithSnapshot(ctx, st, cl)
 	}
-	if ctx.Err() == nil {
+	if ctx.Err() == nil && canHomeSections {
 		s.syncScheduledHomeLayoutsWithSnapshot(ctx, st, cl, snap)
 	}
 
 	// Lazily load media requests ONLY for Stage 3 automation & webhook checks.
-	if ctx.Err() == nil {
+	if ctx.Err() == nil && canRequests {
 		bins := st.ListBins()
 		needRequests := false
 		for _, p := range bins {
@@ -1593,10 +1619,10 @@ func (s *Service) RunWatchdogTickWithResult(ctx context.Context) WatchdogTickRes
 	}
 
 	var moderatedIDs map[string]bool
-	if ctx.Err() == nil {
+	if ctx.Err() == nil && canRequests {
 		_, _, moderatedIDs = s.evaluateAllBinRequestAutoRulesWithSnapshot(ctx, st, cl, snap)
 	}
-	if ctx.Err() == nil {
+	if ctx.Err() == nil && canSessions {
 		s.recordPoolContentionAndAlertsWithSnapshot(ctx, st, cl, snap)
 	}
 	if ctx.Err() == nil {
@@ -1759,6 +1785,9 @@ func (s *Service) enforceTimeControlsWithOptions(
 	snap *siloSnapshot,
 	cursor uint64,
 ) (total EnforcementResult, skipped []string, deadlineHit bool, retErr error) {
+	if !s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) || !s.hasSessionsSummaryScope(ctx) {
+		return EnforcementResult{}, nil, false, nil
+	}
 	now := s.now()
 	var sessions []siloclient.PlaybackSession
 	if snap != nil && snap.sessionsOK {
@@ -1771,7 +1800,7 @@ func (s *Service) enforceTimeControlsWithOptions(
 		}
 	}
 	liveSec := s.observeLiveSessions(sessions, now)
-	loader := newHistoryLoader(cl)
+	loader := s.newHistoryLoader(ctx, cl)
 
 	bins := rotateBins(st.ListBins(), cursor)
 	var groups []siloclient.AccessGroup
@@ -1908,7 +1937,7 @@ func (s *Service) enforceBinScope(ctx context.Context, st *store.Store, cl *silo
 		return EnforcementResult{}, err
 	}
 	liveSec := s.observeLiveSessions(sessions, now)
-	loader := newHistoryLoader(cl)
+	loader := s.newHistoryLoader(ctx, cl)
 	rules := st.ListTimeRules(scope.bin.ID)
 	res := s.enforceBinWithData(ctx, st, cl, scope, rules, sessions, liveSec, loader, now)
 	s.recordWatchdogStats(now, res.WarningsSent, res.SessionsStopped)
@@ -2643,7 +2672,7 @@ func (s *Service) GetBinTimeControls(ctx context.Context, binID string, viewer V
 	} else {
 		liveSec = s.snapshotLiveSessions()
 	}
-	loader := newHistoryLoader(cl)
+	loader := s.newHistoryLoader(ctx, cl)
 
 	rules := st.ListTimeRules(scope.bin.ID)
 	statuses := make([]TimeRuleStatus, 0, len(rules))
@@ -2706,7 +2735,7 @@ func (s *Service) buildSingleRuleStatus(ctx context.Context, cl *siloclient.Clie
 	} else {
 		liveSec = s.snapshotLiveSessions()
 	}
-	loader := newHistoryLoader(cl)
+	loader := s.newHistoryLoader(ctx, cl)
 	return s.evaluateRule(ctx, rule, scope, sessions, liveSec, loader, now).toStatus()
 }
 
@@ -2719,6 +2748,9 @@ func (s *Service) CreateTimeRule(ctx context.Context, binID string, viewer Viewe
 	}
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return TimeRuleStatus{}, errForbidden("Live Stream Controls are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Time controls"); err != nil {
+		return TimeRuleStatus{}, err
 	}
 	rule, err := validateAndNormalizeTimeRuleInput(ctx, cl, scope, in)
 	if err != nil {
@@ -2752,6 +2784,9 @@ func (s *Service) UpdateTimeRule(ctx context.Context, binID, ruleID string, view
 	}
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return TimeRuleStatus{}, errForbidden("Live Stream Controls are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Time controls"); err != nil {
+		return TimeRuleStatus{}, err
 	}
 	if _, err := st.GetTimeRule(binID, ruleID); errors.Is(err, store.ErrTimeRuleNotFound) {
 		return TimeRuleStatus{}, errNotFound("Time rule not found.")
@@ -3092,6 +3127,9 @@ func (s *Service) SetTimeRuleFreeze(ctx context.Context, binID, ruleID string, d
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return TimeRuleStatus{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Live playback freeze"); err != nil {
+		return TimeRuleStatus{}, err
+	}
 	if durationMinutes > 525600 {
 		return TimeRuleStatus{}, errBadRequest("Freeze duration cannot exceed 525600 minutes (1 year). Use -1 for an indefinite freeze.")
 	}
@@ -3194,6 +3232,9 @@ func (s *Service) EnforceBinTimeControls(ctx context.Context, binID string, view
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return EnforcementResult{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Time controls enforcement"); err != nil {
+		return EnforcementResult{}, err
+	}
 	return s.enforceBinScope(ctx, st, cl, scope)
 }
 
@@ -3230,7 +3271,7 @@ func (s *Service) GetTimeRuleLog(ctx context.Context, binID, ruleID string, view
 	} else {
 		liveSec = s.snapshotLiveSessions()
 	}
-	loader := newHistoryLoader(cl)
+	loader := s.newHistoryLoader(ctx, cl)
 	ev := s.evaluateRule(ctx, rule, scope, sessions, liveSec, loader, now)
 	histRes := loader.fetch(ctx, rule, scope, weekStart)
 	historyEntries := histRes.entries
@@ -3537,7 +3578,7 @@ func (s *Service) buildMemberTimeStatuses(
 	} else {
 		liveSec = s.snapshotLiveSessions()
 	}
-	loader := newHistoryLoader(cl)
+	loader := s.newHistoryLoader(ctx, cl)
 	pf, personFrozen := activePersonFreeze(scope.bin, viewer.UserID, viewer.ProfileID, now)
 
 	for _, r := range rules {

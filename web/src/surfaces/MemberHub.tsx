@@ -35,6 +35,7 @@ import { Label } from "@/components/ui/label";
 import { SegmentedTabs, type SegmentedTabItem } from "@/components/ui/segmented-tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { formatMinutes, safeHttpUrl } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import { MemberDevicesSection } from "@/surfaces/member/MemberDevicesSection";
@@ -95,6 +96,9 @@ export function MemberHub({ viewer }: MemberHubProps) {
 
 function ProfileMemberHub({ viewer }: MemberHubProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canTitlePassAndArrivals = hasCap("catalog_read") && hasCap("profiles");
+  const canCollections = hasCap("collections");
   const profileKey = `${viewer?.user_id ?? 0}:${viewer?.profile_id ?? "primary"}`;
 
   const [activeTab, setActiveTab] = useState<MemberTab>("home");
@@ -228,7 +232,7 @@ function ProfileMemberHub({ viewer }: MemberHubProps) {
 
   // Search Bin catalog when Title Pass dialog is open
   useEffect(() => {
-    if (!askPassOpen) return;
+    if (!askPassOpen || !canTitlePassAndArrivals) return;
     let active = true;
     const timer = window.setTimeout(() => {
       setCatalogLoading(true);
@@ -406,9 +410,13 @@ function ProfileMemberHub({ viewer }: MemberHubProps) {
         badgeVariant: "warning",
       },
       { value: "devices", label: "My Devices", icon: MonitorSmartphone },
-      { value: "library", label: `${terms.insights} & ${terms.collection_plural}`, icon: FolderHeart },
+      {
+        value: "library",
+        label: canCollections ? `${terms.insights} & ${terms.collection_plural}` : terms.insights,
+        icon: FolderHeart,
+      },
     ],
-    [pendingAsksCount, terms.collection_plural, terms.insights],
+    [pendingAsksCount, canCollections, terms.collection_plural, terms.insights],
   );
 
   if (loading && !status) {
@@ -438,7 +446,11 @@ function ProfileMemberHub({ viewer }: MemberHubProps) {
           </div>
         }
         title={`My ${terms.group_singular}`}
-        subtitle={`See your watching status, request extra time or a ${terms.pass_singular}, and browse ${terms.new_arrivals}.`}
+        subtitle={
+          canTitlePassAndArrivals
+            ? `See your watching status, request extra time or a ${terms.pass_singular}, and browse ${terms.new_arrivals}.`
+            : "See your watching status, active devices, and viewing requests."
+        }
         actions={
           <Button
             type="button"

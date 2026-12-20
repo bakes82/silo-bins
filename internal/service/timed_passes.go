@@ -567,6 +567,11 @@ func (s *Service) createBinTimedPassWithOptionsLocked(
 		return TimedPassView{}, err
 	}
 	kind := strings.ToLower(strings.TrimSpace(in.Kind))
+	if kind == "title_unlock" {
+		if err := s.requireScope(ctx, siloclient.ScopeAdminUsersProfiles, "Title unlock passes"); err != nil {
+			return TimedPassView{}, err
+		}
+	}
 	if kind != "title_unlock" && !canMutateCoManager(viewer, scope.bin, member.NumericID()) {
 		return TimedPassView{}, errForbidden("Only a server administrator can grant timed passes for another Bin Manager.")
 	}

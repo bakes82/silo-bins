@@ -42,6 +42,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { WizardFooter, WizardStepper, type WizardStepDef } from "@/components/ui/wizard";
 import { formatLimit, formatQuality, safeHttpUrl } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import type {
@@ -150,6 +151,8 @@ export function TimedPassDialog({
   onCreated,
 }: TimedPassDialogProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canTitleUnlock = hasCap("catalog_read") && hasCap("profiles");
   const { bin, parent_group: parent } = overview;
   const subGroups = overview.sub_groups ?? [];
   const allGroups = useMemo(() => [parent, ...subGroups], [parent, subGroups]);
@@ -230,11 +233,17 @@ export function TimedPassDialog({
 
     setCurrentStep(0);
     setMaxReachedStep(0);
-    setIntent("title_tonight");
-    setKind("title_unlock");
+    if (canTitleUnlock) {
+      setIntent("title_tonight");
+      setKind("title_unlock");
+      setCustomHours("4");
+    } else {
+      setIntent("stream_boost");
+      setKind("policy_boost");
+      setCustomHours("24");
+    }
     setPreviewData(null);
     setSelectedMemberId(defaultMember?.id ?? "");
-    setCustomHours("4");
     setCustomMinutes("0");
     setLabel("");
     setReason("");
@@ -783,47 +792,49 @@ export function TimedPassDialog({
                       aria-label="Temporary access intent"
                       className="grid gap-3 sm:grid-cols-2"
                     >
-                      <button
-                        type="button"
-                        aria-pressed={intent === "title_tonight"}
-                        onClick={() => applyIntentPreset("title_tonight")}
-                        className={cn(
-                          "flex items-start gap-3 rounded-xl border p-3.5 text-start transition-all",
-                          intent === "title_tonight"
-                            ? "border-primary bg-primary/10 text-foreground shadow-2xs"
-                            : "border-border bg-surface/50 hover:bg-surface-hover text-foreground",
-                        )}
-                      >
-                        <div
+                      {canTitleUnlock && (
+                        <button
+                          type="button"
+                          aria-pressed={intent === "title_tonight"}
+                          onClick={() => applyIntentPreset("title_tonight")}
                           className={cn(
-                            "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border",
+                            "flex items-start gap-3 rounded-xl border p-3.5 text-start transition-all",
                             intent === "title_tonight"
-                              ? "border-primary/40 bg-primary/15 text-primary"
-                              : "border-border bg-secondary/70 text-muted-foreground",
+                              ? "border-primary bg-primary/10 text-foreground shadow-2xs"
+                              : "border-border bg-surface/50 hover:bg-surface-hover text-foreground",
                           )}
                         >
-                          <Unlock className="h-4.5 w-4.5" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold">Allow a title until tonight</span>
-                            <span
-                              className={cn(
-                                "flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border",
-                                intent === "title_tonight"
-                                  ? "border-primary bg-primary text-primary-foreground"
-                                  : "border-border",
-                              )}
-                            >
-                              {intent === "title_tonight" && <Check className="h-2.5 w-2.5" />}
-                            </span>
+                          <div
+                            className={cn(
+                              "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border",
+                              intent === "title_tonight"
+                                ? "border-primary/40 bg-primary/15 text-primary"
+                                : "border-border bg-secondary/70 text-muted-foreground",
+                            )}
+                          >
+                            <Unlock className="h-4.5 w-4.5" />
                           </div>
-                          <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                            Single profile only · Unlocks one title without changing{" "}
-                            {terms.schedules.toLowerCase()} or daily watch limits.
-                          </p>
-                        </div>
-                      </button>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-semibold">Allow a title until tonight</span>
+                              <span
+                                className={cn(
+                                  "flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border",
+                                  intent === "title_tonight"
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-border",
+                                )}
+                              >
+                                {intent === "title_tonight" && <Check className="h-2.5 w-2.5" />}
+                              </span>
+                            </div>
+                            <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                              Single profile only · Unlocks one title without changing{" "}
+                              {terms.schedules.toLowerCase()} or daily watch limits.
+                            </p>
+                          </div>
+                        </button>
+                      )}
 
                       <button
                         type="button"

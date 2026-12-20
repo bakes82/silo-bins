@@ -76,6 +76,7 @@ import {
   formatRemaining,
   pct,
 } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import { deviceCategoryMeta } from "@/surfaces/bin/BinDevicesPanel";
@@ -210,8 +211,12 @@ export function BinOverviewTab({
   onInspectKilledStreams,
 }: BinOverviewTabProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canSessionsControl = hasCap("sessions_control");
+  const canSessionsSummary = hasCap("monitor_read") || hasCap("sessions_summary");
+  const canGroupWatchPassScope = hasCap("catalog_read") && hasCap("profiles");
   const { bin, parent_group: parent } = overview;
-  const liveSessions = overview.live_sessions ?? [];
+  const liveSessions = canSessionsSummary ? overview.live_sessions ?? [] : [];
   const members = overview.members ?? [];
   const subGroups = overview.sub_groups ?? [];
   const recentAudit = overview.recent_audit ?? [];
@@ -230,7 +235,10 @@ export function BinOverviewTab({
   const alerts = summary?.needs_attention ?? [];
 
   const canControlStreams =
-    !isReadOnly && (summary ? summary.capabilities.can_stop_streams : isAdmin || bin.allow_stop_streams);
+    !isReadOnly &&
+    canSessionsControl &&
+    (summary ? summary.capabilities.can_stop_streams : isAdmin || bin.allow_stop_streams);
+  const canStartGroupWatchPass = canControlStreams && canGroupWatchPassScope;
   const canRenameDevices = !isReadOnly;
   const finishEpisodeSupported = Boolean(summary?.capabilities.finish_episode_supported);
   const activeMovieNights = useMemo(
@@ -687,22 +695,22 @@ export function BinOverviewTab({
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {canStartGroupWatchPass && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setMovieNightOpen(true)}
+              >
+                <Clapperboard className="h-3.5 w-3.5" />
+                {terms.group_watch_pass}
+              </Button>
+            )}
             {canControlStreams && (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setMovieNightOpen(true)}
-                >
-                  <Clapperboard className="h-3.5 w-3.5" />
-                  {terms.group_watch_pass}
-                </Button>
-                <Button type="button" size="sm" variant="outline" onClick={openBroadcastDialog}>
-                  <Megaphone className="h-3.5 w-3.5" />
-                  {terms.broadcast}
-                </Button>
-              </>
+              <Button type="button" size="sm" variant="outline" onClick={openBroadcastDialog}>
+                <Megaphone className="h-3.5 w-3.5" />
+                {terms.broadcast}
+              </Button>
             )}
             <Button
               type="button"
@@ -1099,7 +1107,7 @@ export function BinOverviewTab({
                         </div>
                       </div>
 
-                      {isWatching && (
+                      {canSessionsSummary && isWatching && (
                         <span className="live-badge shrink-0">
                           {watching.length === 1 ? "Watching" : `${watching.length} screens`}
                         </span>
@@ -1107,46 +1115,47 @@ export function BinOverviewTab({
                     </div>
 
                     {/* Live playback summary */}
-                    {isWatching ? (
-                      <div className="border-emerald-500/20 bg-emerald-500/6 space-y-1.5 rounded-xl border px-3 py-2">
-                        {watching.map((sess, sIdx) => (
-                          <div
-                            key={sess.session_id || `${person.target_key}-s-${sIdx}`}
-                            className="flex flex-wrap items-center justify-between gap-1.5 text-xs"
-                          >
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span
-                                aria-hidden="true"
-                                className={cn(
-                                  "h-2 w-2 shrink-0 rounded-full",
-                                  sess.state === "paused" ? "bg-amber-400" : "bg-emerald-400",
+                    {canSessionsSummary &&
+                      (isWatching ? (
+                        <div className="border-emerald-500/20 bg-emerald-500/6 space-y-1.5 rounded-xl border px-3 py-2">
+                          {watching.map((sess, sIdx) => (
+                            <div
+                              key={sess.session_id || `${person.target_key}-s-${sIdx}`}
+                              className="flex flex-wrap items-center justify-between gap-1.5 text-xs"
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span
+                                  aria-hidden="true"
+                                  className={cn(
+                                    "h-2 w-2 shrink-0 rounded-full",
+                                    sess.state === "paused" ? "bg-amber-400" : "bg-emerald-400",
+                                  )}
+                                />
+                                <span className="text-foreground truncate font-semibold">
+                                  {sess.title || "Playing media"}
+                                </span>
+                              </div>
+                              <div className="text-muted-foreground flex shrink-0 items-center gap-1.5">
+                                <Tv className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span className="max-w-[10rem] truncate">{sess.device_name}</span>
+                                {sess.state === "paused" && (
+                                  <Badge variant="secondary" className="px-1 py-0 text-[0.625rem]">
+                                    Paused
+                                  </Badge>
                                 )}
-                              />
-                              <span className="text-foreground truncate font-semibold">
-                                {sess.title || "Playing media"}
-                              </span>
+                              </div>
                             </div>
-                            <div className="text-muted-foreground flex shrink-0 items-center gap-1.5">
-                              <Tv className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              <span className="max-w-[10rem] truncate">{sess.device_name}</span>
-                              {sess.state === "paused" && (
-                                <Badge variant="secondary" className="px-1 py-0 text-[0.625rem]">
-                                  Paused
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                        <span
-                          aria-hidden="true"
-                          className="bg-muted-foreground/35 h-1.5 w-1.5 rounded-full"
-                        />
-                        <span>Not watching right now</span>
-                      </div>
-                    )}
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                          <span
+                            aria-hidden="true"
+                            className="bg-muted-foreground/35 h-1.5 w-1.5 rounded-full"
+                          />
+                          <span>Not watching right now</span>
+                        </div>
+                      ))}
 
                     {/* Shared HH-07 Effective Policy Status */}
                     {person.effective_policy && (
@@ -1241,7 +1250,8 @@ export function BinOverviewTab({
                         </>
                       )}
 
-                      {person.can_quick_pause &&
+                      {canSessionsControl &&
+                        person.can_quick_pause &&
                         (isPausedByPerson ? (
                           <Button
                             type="button"
@@ -1438,12 +1448,13 @@ export function BinOverviewTab({
               </div>
 
               {/* Live Streams Table */}
-              <Card>
-                <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <Radio className="h-4 w-4 text-emerald-400" />
-                      Live Streams
+              {canSessionsSummary && (
+                <Card>
+                  <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <Radio className="h-4 w-4 text-emerald-400" />
+                        Live Streams
                       {liveSessions.length > 0 && (
                         <span className="live-badge ms-1">{liveSessions.length} active</span>
                       )}
@@ -1634,6 +1645,7 @@ export function BinOverviewTab({
                   )}
                 </CardContent>
               </Card>
+              )}
 
               {/* Recent Activity */}
               <Card>

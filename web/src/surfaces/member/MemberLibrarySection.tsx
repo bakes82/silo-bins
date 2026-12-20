@@ -22,6 +22,7 @@ import {
   formatRelativeTime,
   pct,
 } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import type { MyBinLibraryView } from "@/types";
 
@@ -43,6 +44,11 @@ export function MemberLibrarySection({
   onApplyHome,
 }: MemberLibrarySectionProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canCollections = hasCap("collections");
+  const canHomeSections = hasCap("home_sections");
+  const canMonitorRead = hasCap("monitor_read");
+  const canSessionsSummary = canMonitorRead || hasCap("sessions_summary");
 
   if (loading && !library) {
     return (
@@ -69,54 +75,56 @@ export function MemberLibrarySection({
   return (
     <div className="space-y-6">
       {/* Curated collections / crates */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <FolderHeart className="text-primary h-4 w-4" />
-            {terms.collection_plural}
-            <Badge variant="secondary" className="tabular-nums">
-              {cols.length}
-            </Badge>
-          </CardTitle>
-          <CardDescription>
-            Curated {terms.collection_plural.toLowerCase()} shared across {library.bin.name} and
-            filtered to your profile.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {cols.length === 0 ? (
-            <EmptyPanel
-              icon={FolderHeart}
-              title={`No ${terms.collection_plural} yet`}
-              description={`${terms.collection_plural} shared with your ${terms.group_singular} will show up here automatically.`}
-            />
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {cols.map((col) => (
-                <div
-                  key={col.id}
-                  className="border-border bg-surface/50 flex flex-col justify-between gap-2 rounded-xl border p-3.5"
-                >
-                  <div>
-                    <div className="font-semibold text-sm">{col.title}</div>
-                    {col.description && (
-                      <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">
-                        {col.description}
-                      </p>
-                    )}
+      {canCollections && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <FolderHeart className="text-primary h-4 w-4" />
+              {terms.collection_plural}
+              <Badge variant="secondary" className="tabular-nums">
+                {cols.length}
+              </Badge>
+            </CardTitle>
+            <CardDescription>
+              Curated {terms.collection_plural.toLowerCase()} shared across {library.bin.name} and
+              filtered to your profile.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {cols.length === 0 ? (
+              <EmptyPanel
+                icon={FolderHeart}
+                title={`No ${terms.collection_plural} yet`}
+                description={`${terms.collection_plural} shared with your ${terms.group_singular} will show up here automatically.`}
+              />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {cols.map((col) => (
+                  <div
+                    key={col.id}
+                    className="border-border bg-surface/50 flex flex-col justify-between gap-2 rounded-xl border p-3.5"
+                  >
+                    <div>
+                      <div className="font-semibold text-sm">{col.title}</div>
+                      {col.description && (
+                        <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">
+                          {col.description}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-muted-foreground text-xs tabular-nums">
+                      {col.synced_items} of {col.total_items} titles available on your profile
+                    </div>
                   </div>
-                  <div className="text-muted-foreground text-xs tabular-nums">
-                    {col.synced_items} of {col.total_items} titles available on your profile
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Recommended Home Screen */}
-      {library.home_layout_available && (
+      {canHomeSections && library.home_layout_available && (
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -139,7 +147,7 @@ export function MemberLibrarySection({
       )}
 
       {/* Direct Play / Transcode Coach Tip */}
-      {tip && (
+      {canMonitorRead && tip && (
         <Card className="border-info/30 bg-info/6">
           <CardContent className="flex items-start gap-3 p-4 text-xs">
             <Lightbulb className="text-info-label mt-0.5 h-4 w-4 shrink-0" />
@@ -166,33 +174,35 @@ export function MemberLibrarySection({
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div className="border-border bg-surface/50 space-y-2 rounded-xl border p-3.5 text-xs">
-            <div className="flex items-center justify-between font-medium">
-              <span className="flex items-center gap-1.5">
-                <MonitorPlay className="h-3.5 w-3.5 text-muted-foreground" />
-                {terms.group_singular} Streams
-              </span>
-              <span className="tabular-nums">
-                {library.pool_active_streams} / {formatLimit(library.pool_max_streams)}
-              </span>
-            </div>
-            {library.pool_max_streams > 0 && (
-              <Progress value={pct(library.pool_active_streams, library.pool_max_streams)} />
-            )}
+          {canSessionsSummary && (
+            <div className="border-border bg-surface/50 space-y-2 rounded-xl border p-3.5 text-xs">
+              <div className="flex items-center justify-between font-medium">
+                <span className="flex items-center gap-1.5">
+                  <MonitorPlay className="h-3.5 w-3.5 text-muted-foreground" />
+                  {terms.group_singular} Streams
+                </span>
+                <span className="tabular-nums">
+                  {library.pool_active_streams} / {formatLimit(library.pool_max_streams)}
+                </span>
+              </div>
+              {library.pool_max_streams > 0 && (
+                <Progress value={pct(library.pool_active_streams, library.pool_max_streams)} />
+              )}
 
-            <div className="flex items-center justify-between pt-2 font-medium">
-              <span className="flex items-center gap-1.5">
-                <Cpu className="h-3.5 w-3.5 text-muted-foreground" />
-                {terms.group_singular} Transcodes
-              </span>
-              <span className="tabular-nums">
-                {library.pool_active_transcodes} / {formatLimit(library.pool_max_transcodes)}
-              </span>
+              <div className="flex items-center justify-between pt-2 font-medium">
+                <span className="flex items-center gap-1.5">
+                  <Cpu className="h-3.5 w-3.5 text-muted-foreground" />
+                  {terms.group_singular} Transcodes
+                </span>
+                <span className="tabular-nums">
+                  {library.pool_active_transcodes} / {formatLimit(library.pool_max_transcodes)}
+                </span>
+              </div>
+              {library.pool_max_transcodes > 0 && (
+                <Progress value={pct(library.pool_active_transcodes, library.pool_max_transcodes)} />
+              )}
             </div>
-            {library.pool_max_transcodes > 0 && (
-              <Progress value={pct(library.pool_active_transcodes, library.pool_max_transcodes)} />
-            )}
-          </div>
+          )}
 
           <div className="border-border bg-surface/50 grid grid-cols-2 gap-2.5 rounded-xl border p-3.5 text-xs">
             <div>
@@ -216,7 +226,7 @@ export function MemberLibrarySection({
       </Card>
 
       {/* Optional 30-Day Insights / Rewind (lazy-loaded only when opened!) */}
-      {rewind && rewind.total_plays > 0 && (
+      {canMonitorRead && rewind && rewind.total_plays > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">

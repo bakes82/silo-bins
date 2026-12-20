@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import {
@@ -58,6 +59,7 @@ export function BinsSidebar({
   embedded = false,
 }: BinsSidebarProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
   const { viewer } = bootstrap;
   const managedBins = bootstrap.managed_bins ?? [];
   const memberBin = bootstrap.member_bin ?? null;
@@ -68,13 +70,49 @@ export function BinsSidebar({
     binOverview && binOverview.bin.id === activeBinId ? binOverview : null;
   const activeBinSummary = managedBins.find((p) => p.id === activeBinId) ?? managedBins[0] ?? null;
 
-  const liveStreamsCount = activeOverview?.active_streams ?? 0;
+  const canSessionsSummary = hasCap("monitor_read") || hasCap("sessions_summary");
+  const liveStreamsCount = canSessionsSummary ? activeOverview?.active_streams ?? 0 : 0;
   const membersCount =
     activeOverview?.members?.length ??
     activeBinSummary?.member_count ??
     0;
   const pendingRequestsCount = activeOverview?.pending_requests_count ?? 0;
   const isHelper = activeOverview?.viewer_role === "helper";
+
+  // Determine available sub-sections under Settings & Members based on granted scopes.
+  const canCollections = hasCap("collections");
+  const canHomeSections = hasCap("home_sections");
+  const showInsightsTab =
+    viewer.admin ||
+    activeOverview?.bin.allow_insights !== false ||
+    activeBinSummary?.allow_insights !== false;
+  const showWebhooksTab = true;
+  const availableSettingsSections: SettingsSubSection[] = [];
+  if (canCollections) availableSettingsSections.push("collections");
+  if (canHomeSections) availableSettingsSections.push("home");
+  if (showInsightsTab) availableSettingsSections.push("insights");
+  if (showWebhooksTab) availableSettingsSections.push("webhooks");
+  const showSettingsNav = availableSettingsSections.length > 0;
+  const targetSettingsSection: SettingsSubSection = availableSettingsSections.includes(
+    rememberedSettingsSection,
+  )
+    ? rememberedSettingsSection
+    : availableSettingsSections[0] ?? "webhooks";
+
+  const availableFamilySections: FamilySubSection[] = [];
+  if (hasCap("users")) availableFamilySections.push("members");
+  if (hasCap("sessions_control") || hasCap("monitor_read")) {
+    availableFamilySections.push("time-controls");
+  }
+  if (hasCap("users") || hasCap("profiles") || hasCap("catalog_read")) {
+    availableFamilySections.push("passes");
+  }
+  if (hasCap("invitations")) availableFamilySections.push("invites");
+  const targetFamilySection: FamilySubSection = availableFamilySections.includes(
+    rememberedFamilySection,
+  )
+    ? rememberedFamilySection
+    : availableFamilySections[0] ?? "members";
 
   // HH-12: Skip the household switcher when only one household is authorized for a non-admin.
   const showBinSwitcher = managedBins.length > 1 || (viewer.admin && managedBins.length > 0);
@@ -265,22 +303,24 @@ export function BinsSidebar({
                   go({
                     surface: "manager",
                     binId: activeBinId,
-                    section: rememberedFamilySection,
+                    section: targetFamilySection,
                   })
                 }
               />
-              <SideNavItem
-                label="Settings"
-                icon={SlidersHorizontal}
-                active={activeGroup === "settings"}
-                onClick={() =>
-                  go({
-                    surface: "manager",
-                    binId: activeBinId,
-                    section: rememberedSettingsSection,
-                  })
-                }
-              />
+              {showSettingsNav && (
+                <SideNavItem
+                  label="Settings"
+                  icon={SlidersHorizontal}
+                  active={activeGroup === "settings"}
+                  onClick={() =>
+                    go({
+                      surface: "manager",
+                      binId: activeBinId,
+                      section: targetSettingsSection,
+                    })
+                  }
+                />
+              )}
             </SideNavSection>
           </>
         )}

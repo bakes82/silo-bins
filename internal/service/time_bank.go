@@ -934,6 +934,9 @@ func (s *Service) processScreenTimeBankRolloversLocked(
 	if st == nil || cl == nil || scope == nil {
 		return
 	}
+	if !s.hasScope(ctx, siloclient.ScopeAdminMonitorRead) {
+		return
+	}
 	bin, err := st.GetBin(scope.bin.ID)
 	if err != nil {
 		return

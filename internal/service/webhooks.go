@@ -2267,11 +2267,16 @@ func (s *Service) checkNewRequestsAndWeeklyDigestsWithSnapshot(
 		return
 	}
 
+	canRequests := s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate)
+	canMonitor := s.hasScope(ctx, siloclient.ScopeAdminMonitorRead)
+
 	wantReqCheck := false
-	for _, p := range bins {
-		if binHasEnabledWebhookEvent(p, WebhookEventNewRequest) {
-			wantReqCheck = true
-			break
+	if canRequests {
+		for _, p := range bins {
+			if binHasEnabledWebhookEvent(p, WebhookEventNewRequest) {
+				wantReqCheck = true
+				break
+			}
 		}
 	}
 
@@ -2296,12 +2301,12 @@ func (s *Service) checkNewRequestsAndWeeklyDigestsWithSnapshot(
 			continue
 		}
 
-		wantNewReq := binHasEnabledWebhookEvent(bin, WebhookEventNewRequest)
-		wantTranscodeCoach := binHasEnabledWebhookEvent(bin, WebhookEventTranscodeCoach)
-		wantSharing := binHasEnabledWebhookEvent(bin, WebhookEventSharingAlert)
+		wantNewReq := canRequests && binHasEnabledWebhookEvent(bin, WebhookEventNewRequest)
+		wantTranscodeCoach := canMonitor && binHasEnabledWebhookEvent(bin, WebhookEventTranscodeCoach)
+		wantSharing := canMonitor && binHasEnabledWebhookEvent(bin, WebhookEventSharingAlert)
 
 		dueDigestDests := make([]store.BinWebhookDestination, 0)
-		if bin.AllowInsights {
+		if canMonitor && bin.AllowInsights {
 			for _, d := range bin.WebhookDestinations {
 				if !d.Enabled || !d.WeeklyDigestEnabled || strings.TrimSpace(d.URL) == "" {
 					continue

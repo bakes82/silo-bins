@@ -44,6 +44,7 @@ import {
   formatRelativeTime,
   pct,
 } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import { MemberSessionsDialog } from "@/surfaces/bin/MemberSessionsDialog";
@@ -153,11 +154,15 @@ export function BinInsightsTab({
   onRefresh,
 }: BinInsightsTabProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canMonitorRead = hasCap("monitor_read");
   const { bin } = overview;
   const readOnly = overview.read_only_profile;
-  const insightsAllowed = isAdmin || bin.allow_insights !== false;
+  const insightsAllowed = canMonitorRead && (isAdmin || bin.allow_insights !== false);
 
-  const [subTab, setSubTab] = useState<InsightsSubTab>(initialSubTab ?? "household");
+  const [subTab, setSubTab] = useState<InsightsSubTab>(
+    canMonitorRead ? initialSubTab ?? "household" : "household",
+  );
   const [activityMemberId, setActivityMemberId] = useState<number>(0);
 
   const [range, setRange] = useState<InsightsRange>("7d");
@@ -174,10 +179,16 @@ export function BinInsightsTab({
 
   useEffect(() => {
     if (initialSubTab) {
-      setSubTab(initialSubTab);
+      setSubTab(canMonitorRead ? initialSubTab : "household");
       onConsumeInitialSubTab?.();
     }
-  }, [initialSubTab, onConsumeInitialSubTab]);
+  }, [initialSubTab, canMonitorRead, onConsumeInitialSubTab]);
+
+  useEffect(() => {
+    if (!canMonitorRead && subTab !== "household") {
+      setSubTab("household");
+    }
+  }, [canMonitorRead, subTab]);
 
   const load = useCallback(
     async (quiet = false) => {
@@ -356,20 +367,24 @@ export function BinInsightsTab({
   const inspectedBucket =
     hoveredHour !== null ? hourlyBuckets[hoveredHour] : hourlyStats.peak;
 
-  const subTabs: ReadonlyArray<SegmentedTabItem<InsightsSubTab>> = [
+  const subTabs: SegmentedTabItem<InsightsSubTab>[] = [
     { value: "household", label: terms.activity_feed, icon: Activity },
-    { value: "overview", label: "Viewing Overview", icon: BarChart3 },
-    { value: "activity", label: "Full Activity", icon: ListFilter },
-    {
-      value: "killed",
-      label: "Killed Streams",
-      icon: Square,
-      badge: killedStreams.length,
-      badgeVariant: "warning",
-    },
-    { value: "health", label: "Health & Bandwidth", icon: Wifi },
-    { value: "rewind", label: "Rewind & Records", icon: Sparkles },
   ];
+  if (canMonitorRead) {
+    subTabs.push(
+      { value: "overview", label: "Viewing Overview", icon: BarChart3 },
+      { value: "activity", label: "Full Activity", icon: ListFilter },
+      {
+        value: "killed",
+        label: "Killed Streams",
+        icon: Square,
+        badge: killedStreams.length,
+        badgeVariant: "warning",
+      },
+      { value: "health", label: "Health & Bandwidth", icon: Wifi },
+      { value: "rewind", label: "Rewind & Records", icon: Sparkles },
+    );
+  }
 
   return (
     <div className="space-y-6">

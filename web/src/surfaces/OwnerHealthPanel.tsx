@@ -5,9 +5,11 @@ import {
   CheckCircle2,
   Database,
   HelpCircle,
+  KeyRound,
   Loader2,
   Pencil,
   Plus,
+  RefreshCw,
   Server,
   ShieldCheck,
   Wrench,
@@ -41,6 +43,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import type {
   BinSummary,
@@ -111,7 +114,9 @@ export function OwnerHealthPanel({
   onRefresh,
 }: OwnerHealthPanelProps) {
   const { terms } = useTerms();
+  const { capabilities, setCapabilities } = useServerCapabilities();
   const [modalOpen, setModalOpen] = useState(false);
+  const [recheckingScopes, setRecheckingScopes] = useState(false);
   const [editing, setEditing] = useState<MaintenanceNoticeView | null>(null);
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
@@ -214,6 +219,32 @@ export function OwnerHealthPanel({
       setCancellingId(null);
     }
   }
+
+  async function handleRecheckScopes() {
+    setRecheckingScopes(true);
+    try {
+      const updated = await api.refreshOwnerScopes();
+      setCapabilities(updated);
+      const items = updated.scope_items ?? [];
+      const grantedCount = items.filter((i) => i.granted).length;
+      toast.success(
+        items.length > 0
+          ? `Scopes re-checked: ${grantedCount}/${items.length} granted.`
+          : "Silo API key scopes refreshed.",
+      );
+      await onRefresh();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to re-check Silo API key scopes."));
+    } finally {
+      setRecheckingScopes(false);
+    }
+  }
+
+  const effectiveCaps = health?.server_capabilities?.checked
+    ? health.server_capabilities
+    : capabilities;
+  const scopeItems = effectiveCaps.scope_items ?? [];
+  const grantedScopeCount = scopeItems.filter((item) => item.granted).length;
 
   return (
     <div className="space-y-6">
@@ -351,6 +382,104 @@ export function OwnerHealthPanel({
                 </div>
                 <p className="text-muted-foreground text-xs">{health.playback_admission.note}</p>
               </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 1.5 Silo API Key Scopes Checklist (Issue #1) */}
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex flex-wrap items-center gap-2">
+              <KeyRound className="text-primary h-4 w-4" />
+              Silo API Key Scopes
+              {scopeItems.length > 0 && (
+                <Badge
+                  variant={grantedScopeCount === scopeItems.length ? "success" : "warning"}
+                  className="tabular-nums"
+                >
+                  {grantedScopeCount} / {scopeItems.length} granted
+                </Badge>
+              )}
+              {effectiveCaps.source && (
+                <Badge variant="outline" className="text-[0.65rem]">
+                  {effectiveCaps.source === "introspection"
+                    ? "Native introspection"
+                    : effectiveCaps.source === "unauthorized"
+                      ? "API key invalid"
+                      : "Endpoint probe"}
+                </Badge>
+              )}
+            </CardTitle>
+            <CardDescription>
+              Silo Bins automatically hides navigation tabs, controls, and background sync jobs for
+              any least-privilege scope withheld from your plugin API key.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {effectiveCaps.checked_at && (
+              <span className="text-muted-foreground text-xs tabular-nums">
+                Checked {formatRelativeTime(effectiveCaps.checked_at)}
+              </span>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={recheckingScopes}
+              onClick={() => void handleRecheckScopes()}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${recheckingScopes ? "animate-spin" : ""}`} />
+              {recheckingScopes ? "Re-checking..." : "Re-check Scopes"}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {scopeItems.length === 0 ? (
+            <p className="text-muted-foreground text-xs">
+              Click <strong>Re-check Scopes</strong> to inspect the active Silo API key&apos;s
+              granted scopes.
+            </p>
+          ) : (
+            <div className="grid gap-2.5 md:grid-cols-2">
+              {scopeItems.map((item) => (
+                <div
+                  key={item.scope}
+                  className="border-border bg-surface/50 flex flex-col gap-1.5 rounded-xl border p-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <code className="text-foreground text-xs font-semibold">{item.scope}</code>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className="px-1.5 py-0 text-[0.625rem]">
+                        {item.required ? "Required" : "Optional"}
+                      </Badge>
+                      <Badge
+                        variant={item.granted ? "success" : "warning"}
+                        className="px-1.5 py-0 text-[0.625rem]"
+                      >
+                        {item.granted ? "Granted" : "Missing"}
+                      </Badge>
+                    </div>
+                  </div>
+                  <p className="text-muted-foreground text-xs leading-snug">{item.summary}</p>
+                  {item.affected_features && item.affected_features.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {item.affected_features.map((feat) => (
+                        <span
+                          key={feat}
+                          className="bg-secondary/70 text-secondary-foreground rounded-md px-1.5 py-0.5 text-[0.65rem]"
+                        >
+                          {feat}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {item.note && (
+                    <p className="text-warning-label text-[0.7rem] leading-snug">{item.note}</p>
+                  )}
+                </div>
+              ))}
             </div>
           )}
         </CardContent>

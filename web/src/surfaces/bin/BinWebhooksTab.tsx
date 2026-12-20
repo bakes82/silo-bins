@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { formatDateTime, formatMinutes, formatRelativeTime } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import {
   WEBHOOK_DAY_OPTIONS,
@@ -111,6 +112,8 @@ function formatDeliveryFeedback(
 
 export function BinWebhooksTab({ overview }: BinWebhooksTabProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canSessionsControl = hasCap("sessions_control");
   const { bin } = overview;
   const isHelper = overview.viewer_role === "helper";
   const readOnly = overview.read_only_profile || isHelper;
@@ -404,6 +407,21 @@ export function BinWebhooksTab({ overview }: BinWebhooksTabProps) {
       />
 
       {error && <ErrorBanner message={error} onRetry={() => void load(false)} />}
+
+      {!canSessionsControl && (
+        <div
+          role="status"
+          className="border-warning/35 bg-warning/10 text-warning-label flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          <p className="leading-relaxed">
+            <strong>{terms.broadcast} live broadcasts unavailable:</strong> Sending live on-screen{" "}
+            {terms.broadcast} notices to active viewers requires the{" "}
+            <code className="font-mono">admin:sessions:control</code> API key scope. Outbound
+            webhooks below remain fully available.
+          </p>
+        </div>
+      )}
 
       {/* Silo-Native Providers Info Note */}
       <div className="border-border/80 bg-surface/50 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs">

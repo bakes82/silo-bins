@@ -713,12 +713,15 @@ func (s *Service) GetMyBinRequests(ctx context.Context, viewer Viewer) (MyBinReq
 		return MyBinRequestsView{}, err
 	}
 
-	actingProf, isPrimaryProfile, scopedProfileID := resolveMemberHubActingProfile(ctx, cl, viewer)
+	actingProf, isPrimaryProfile, scopedProfileID := s.resolveMemberHubActingProfile(ctx, cl, viewer)
 	modMode := bin.EffectiveRequestModerationMode()
 
-	reqs, err := s.cachedListRequests(ctx, cl)
-	if err != nil {
-		return MyBinRequestsView{}, err
+	var reqs []siloclient.MediaRequest
+	if s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate) {
+		reqs, err = s.cachedListRequests(ctx, cl)
+		if err != nil {
+			return MyBinRequestsView{}, err
+		}
 	}
 
 	receiptByReqID := make(map[string]store.DecisionReceipt, len(bin.ApprovalReceipts))
@@ -1084,6 +1087,9 @@ func (s *Service) reconcileRequestReadinessWithSnapshot(
 		}
 	}
 	if !hasAnyPending {
+		return 0
+	}
+	if !s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate) {
 		return 0
 	}
 

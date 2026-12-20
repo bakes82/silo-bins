@@ -180,7 +180,13 @@ func (s *Service) GetMyBinStatus(ctx context.Context, viewer Viewer) (MyBinStatu
 		return MyBinStatusView{}, err
 	}
 
-	sessions, _, sessErr := cl.ListSessions(ctx)
+	var sessions []siloclient.PlaybackSession
+	var sessErr error
+	if s.hasSessionsSummaryScope(ctx) {
+		sessions, _, sessErr = cl.ListSessions(ctx)
+	} else {
+		sessErr = errors.New("sessions summary scope not granted")
+	}
 	activeStreams := 0
 	for _, sess := range sessions {
 		if scope.memberIDSet[sess.NumericUserID()] {
@@ -207,7 +213,7 @@ func (s *Service) GetMyBinStatus(ctx context.Context, viewer Viewer) (MyBinStatu
 		}
 	}
 
-	actingProf, isPrimaryProfile, scopedProfileID := resolveMemberHubActingProfile(ctx, cl, viewer)
+	actingProf, isPrimaryProfile, scopedProfileID := s.resolveMemberHubActingProfile(ctx, cl, viewer)
 	grp := scope.groupByID[gid]
 	actingViewer := viewer
 	if strings.TrimSpace(actingProf.ID) != "" {
@@ -295,7 +301,10 @@ func (s *Service) GetMyBinStatus(ctx context.Context, viewer Viewer) (MyBinStatu
 		latestReceipt = &cp
 	}
 	memberOnboarding := buildMemberOnboardingView(bin, viewer.UserID, gid, grp.Name)
-	newThisWeek := fetchNewInBinThisWeek(ctx, cl, viewer.UserID, actingProf.ID, now, 16)
+	var newThisWeek []NewArrivalItem
+	if s.hasScope(ctx, siloclient.ScopeAdminUsersCatalogRead) {
+		newThisWeek = fetchNewInBinThisWeek(ctx, cl, viewer.UserID, actingProf.ID, now, 16)
+	}
 	quickActions := buildMemberQuickCapabilities(effPolicy, timeStatuses, timeBank)
 	svcStatus := s.buildHouseholdServiceStatus(st, bin.ID, now)
 
@@ -354,7 +363,13 @@ func (s *Service) GetMyBinLibrary(ctx context.Context, viewer Viewer) (MyBinLibr
 		return MyBinLibraryView{}, err
 	}
 
-	sessions, _, sessErr := cl.ListSessions(ctx)
+	var sessions []siloclient.PlaybackSession
+	var sessErr error
+	if s.hasSessionsSummaryScope(ctx) {
+		sessions, _, sessErr = cl.ListSessions(ctx)
+	} else {
+		sessErr = errors.New("sessions summary scope not granted")
+	}
 	activeStreams, activeTranscodes := 0, 0
 	for _, sess := range sessions {
 		if scope.memberIDSet[sess.NumericUserID()] {
@@ -365,46 +380,49 @@ func (s *Service) GetMyBinLibrary(ctx context.Context, viewer Viewer) (MyBinLibr
 		}
 	}
 
-	actingProf, isPrimaryProfile, scopedProfileID := resolveMemberHubActingProfile(ctx, cl, viewer)
+	actingProf, isPrimaryProfile, scopedProfileID := s.resolveMemberHubActingProfile(ctx, cl, viewer)
 	grp := scope.groupByID[gid]
 	now := s.now().UTC()
 
 	cols := make([]MemberHubCollection, 0)
-	for _, col := range st.ListCollections(bin.ID) {
-		isSourceProf := col.SourceCollectionID != "" && col.SourceUserID == viewer.UserID &&
-			((col.SourceProfileID != "" && actingProf.ID == col.SourceProfileID) || (col.SourceProfileID == "" && actingProf.IsPrimary))
-		if !isSourceProf && !collectionTargetsProfile(col, me, actingProf) {
-			continue
-		}
-		synced := 0
-		if isSourceProf {
-			synced = len(col.ItemIDs)
-		} else if actingProf.ID != "" {
-			if ms, ok := col.Mirrors[fmt.Sprintf("%d:%s", viewer.UserID, actingProf.ID)]; ok {
-				synced = ms.SyncedItems
+	if s.hasScope(ctx, siloclient.ScopeAdminUsersCollections) {
+		for _, col := range st.ListCollections(bin.ID) {
+			isSourceProf := col.SourceCollectionID != "" && col.SourceUserID == viewer.UserID &&
+				((col.SourceProfileID != "" && actingProf.ID == col.SourceProfileID) || (col.SourceProfileID == "" && actingProf.IsPrimary))
+			if !isSourceProf && !collectionTargetsProfile(col, me, actingProf) {
+				continue
 			}
-		} else {
-			for _, ms := range col.Mirrors {
-				if ms.UserID == viewer.UserID {
+			synced := 0
+			if isSourceProf {
+				synced = len(col.ItemIDs)
+			} else if actingProf.ID != "" {
+				if ms, ok := col.Mirrors[fmt.Sprintf("%d:%s", viewer.UserID, actingProf.ID)]; ok {
 					synced = ms.SyncedItems
-					break
+				}
+			} else {
+				for _, ms := range col.Mirrors {
+					if ms.UserID == viewer.UserID {
+						synced = ms.SyncedItems
+						break
+					}
 				}
 			}
+			cols = append(cols, MemberHubCollection{
+				ID:          col.ID,
+				Title:       col.Title,
+				Description: col.Description,
+				SyncedItems: synced,
+				TotalItems:  len(col.ItemIDs),
+			})
 		}
-		cols = append(cols, MemberHubCollection{
-			ID:          col.ID,
-			Title:       col.Title,
-			Description: col.Description,
-			SyncedItems: synced,
-			TotalItems:  len(col.ItemIDs),
-		})
 	}
 
+	canHomeSections := s.hasScope(ctx, siloclient.ScopeAdminUsersSections)
 	effHome, hasHome := resolveEffectiveHomeLayoutForProfile(scope, viewer.UserID, gid, actingProf)
 	homeLayoutSource := ""
 	homeLayoutApplyMode := ""
 	homeLayoutAppliedAt := ""
-	if bin.AllowHomeLayout && hasHome {
+	if canHomeSections && bin.AllowHomeLayout && hasHome {
 		homeLayoutSource = effHome.SourceLabel
 		homeLayoutApplyMode = effHome.ApplyMode
 		homeLayoutAppliedAt = effHome.AppliedAt
@@ -414,7 +432,9 @@ func (s *Service) GetMyBinLibrary(ctx context.Context, viewer Viewer) (MyBinLibr
 	var histErr error
 	var memberSessions []siloclient.PlaybackSession
 	memberSessionsOK := sessErr == nil
-	if isPrimaryProfile {
+	if !s.hasScope(ctx, siloclient.ScopeAdminMonitorRead) {
+		histErr = errors.New("monitor read scope not granted")
+	} else if isPrimaryProfile {
 		history30d, histErr = cl.ListPlaybackHistory(ctx, viewer.UserID, "", now.Add(-30*24*time.Hour))
 		memberSessions = sessions
 	} else if scopedProfileID != "" {
@@ -465,7 +485,7 @@ func (s *Service) GetMyBinLibrary(ctx context.Context, viewer Viewer) (MyBinLibr
 		PoolActiveTranscode: activeTranscodes,
 		PoolMaxTranscodes:   scope.parent.GroupMaxTranscodes,
 		Collections:         cols,
-		HomeLayoutAvailable: bin.AllowHomeLayout && hasHome && len(effHome.Rows) > 0,
+		HomeLayoutAvailable: canHomeSections && bin.AllowHomeLayout && hasHome && len(effHome.Rows) > 0,
 		HomeLayoutAppliedAt: homeLayoutAppliedAt,
 		HomeLayoutSource:    homeLayoutSource,
 		HomeLayoutApplyMode: homeLayoutApplyMode,

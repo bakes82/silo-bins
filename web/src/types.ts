@@ -42,6 +42,37 @@ export interface BinSummary {
   setup_progress?: SetupProgressSummary | null;
 }
 
+export interface ScopeStatusItem {
+  scope: string;
+  required: boolean;
+  granted: boolean;
+  summary: string;
+  affected_features: string[] | null;
+  note?: string;
+}
+
+export interface ServerCapabilities {
+  checked: boolean;
+  checked_at?: string | null;
+  source?: string;
+  rate_tier?: string;
+  scopes?: Record<string, boolean> | null;
+  probe_errors?: Record<string, string> | null;
+  access_groups_read: boolean;
+  users: boolean;
+  profiles: boolean;
+  collections: boolean;
+  home_sections: boolean;
+  catalog_read: boolean;
+  subgroups: boolean;
+  invitations: boolean;
+  requests_moderate: boolean;
+  monitor_read: boolean;
+  sessions_summary: boolean;
+  sessions_control: boolean;
+  scope_items?: ScopeStatusItem[] | null;
+}
+
 export interface BootstrapResponse {
   configured: boolean;
   viewer: Viewer;
@@ -49,6 +80,7 @@ export interface BootstrapResponse {
   managed_bins: BinSummary[] | null;
   member_bin?: BinSummary | null;
   terminology?: ResolvedTerminology;
+  server_capabilities?: ServerCapabilities;
 }
 
 export interface AccessGroup {
@@ -2841,6 +2873,7 @@ export interface ServiceHealthSummary {
   active_notice_count: number;
   scheduled_notice_count: number;
   open_support_reports: number;
+  server_capabilities?: ServerCapabilities;
 }
 
 export interface MaintenanceNoticeView {

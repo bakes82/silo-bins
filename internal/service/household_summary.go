@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -408,9 +409,16 @@ func (s *Service) GetHouseholdSummary(ctx context.Context, binID string, viewer 
 	readOnly := !viewer.Admin && !viewer.ProfilePrimary
 	canOperateDaily := !readOnly && (viewerRole == "admin" || viewerRole == store.ManagerRoleFull || viewerRole == store.ManagerRoleHelper)
 	canManageStructure := !readOnly && (viewerRole == "admin" || viewerRole == store.ManagerRoleFull)
-	canStopStreams := !readOnly && (viewer.Admin || scope.bin.AllowStopStreams)
+	canStopStreams := !readOnly && (viewer.Admin || scope.bin.AllowStopStreams) && s.hasScope(ctx, siloclient.ScopeAdminSessionsControl)
 
-	sessions, _, sessCacheHit, sessErr := s.cachedListSessionsWithHit(ctx, cl)
+	var sessions []siloclient.PlaybackSession
+	var sessCacheHit bool
+	var sessErr error
+	if s.hasSessionsSummaryScope(ctx) {
+		sessions, _, sessCacheHit, sessErr = s.cachedListSessionsWithHit(ctx, cl)
+	} else {
+		sessErr = errors.New("sessions summary scope not granted")
+	}
 	sessionsOK := sessErr == nil
 	var liveSec map[string]float64
 	if sessionsOK {
@@ -428,7 +436,7 @@ func (s *Service) GetHouseholdSummary(ctx context.Context, binID string, viewer 
 
 	// Fetch profiles concurrently ONCE per Bin member user (never per profile card).
 	profilesByUID := make(map[int][]siloclient.UserProfile, len(scope.members))
-	if len(scope.members) > 0 {
+	if len(scope.members) > 0 && s.hasScope(ctx, siloclient.ScopeAdminUsersProfiles) {
 		jobs := make(chan siloclient.AdminUser, len(scope.members))
 		for _, m := range scope.members {
 			jobs <- m
@@ -461,7 +469,7 @@ func (s *Service) GetHouseholdSummary(ctx context.Context, binID string, viewer 
 	// historyLoader so N cards never trigger N+1 upstream history requests.
 	rules := st.ListTimeRules(scope.bin.ID)
 	fallbackTZ := householdDefaultTimezone(rules)
-	loader := newHistoryLoader(cl)
+	loader := s.newHistoryLoader(ctx, cl)
 	baseRuleEvals := make([]ruleEval, 0, len(rules))
 	anyHistoryDegraded := false
 	firstHistoryErr := ""
@@ -547,29 +555,31 @@ func (s *Service) GetHouseholdSummary(ctx context.Context, binID string, viewer 
 	sortMemberAsks(pendingAsks)
 
 	pendingMediaReqs := make([]HouseholdPendingMediaRequest, 0)
-	if reqs, rErr := s.cachedListRequests(ctx, cl); rErr == nil {
-		for _, r := range reqs {
-			uid := r.NumericUserID()
-			if !scope.memberIDSet[uid] || !isPendingMediaRequest(r) {
-				continue
+	if s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate) {
+		if reqs, rErr := s.cachedListRequests(ctx, cl); rErr == nil {
+			for _, r := range reqs {
+				uid := r.NumericUserID()
+				if !scope.memberIDSet[uid] || !isPendingMediaRequest(r) {
+					continue
+				}
+				uname := fmt.Sprintf("User #%d", uid)
+				if m, ok := scope.memberByID[uid]; ok && strings.TrimSpace(m.Username) != "" {
+					uname = m.Username
+				}
+				yr := 0
+				if r.Year != nil {
+					yr = *r.Year
+				}
+				pendingMediaReqs = append(pendingMediaReqs, HouseholdPendingMediaRequest{
+					ID:        r.ID,
+					UserID:    uid,
+					Username:  uname,
+					Title:     strings.TrimSpace(r.Title),
+					MediaType: strings.TrimSpace(r.MediaType),
+					Year:      yr,
+					CreatedAt: r.CreatedAt,
+				})
 			}
-			uname := fmt.Sprintf("User #%d", uid)
-			if m, ok := scope.memberByID[uid]; ok && strings.TrimSpace(m.Username) != "" {
-				uname = m.Username
-			}
-			yr := 0
-			if r.Year != nil {
-				yr = *r.Year
-			}
-			pendingMediaReqs = append(pendingMediaReqs, HouseholdPendingMediaRequest{
-				ID:        r.ID,
-				UserID:    uid,
-				Username:  uname,
-				Title:     strings.TrimSpace(r.Title),
-				MediaType: strings.TrimSpace(r.MediaType),
-				Year:      yr,
-				CreatedAt: r.CreatedAt,
-			})
 		}
 	}
 
@@ -701,8 +711,13 @@ func (s *Service) ExecuteHouseholdQuickAction(
 		return HouseholdQuickActionResult{}, errBadRequest("action must be one of add_time, pause, or unpause.")
 	}
 
-	if (action == "pause" || action == "unpause") && !viewer.Admin && !scope.bin.AllowStopStreams {
-		return HouseholdQuickActionResult{}, errForbidden("Live Stream Controls are disabled for this Bin.")
+	if action == "pause" || action == "unpause" {
+		if !viewer.Admin && !scope.bin.AllowStopStreams {
+			return HouseholdQuickActionResult{}, errForbidden("Live Stream Controls are disabled for this Bin.")
+		}
+		if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Pausing or unpausing playback"); err != nil {
+			return HouseholdQuickActionResult{}, err
+		}
 	}
 
 	if in.UserID <= 0 {
@@ -779,7 +794,7 @@ func (s *Service) ExecuteHouseholdQuickAction(
 		} else {
 			liveSec = s.snapshotLiveSessions()
 		}
-		loader := newHistoryLoader(cl)
+		loader := s.newHistoryLoader(ctx, cl)
 		baseEvals := make([]ruleEval, 0, len(rules))
 		for _, r := range rules {
 			if !r.Enabled {

@@ -83,6 +83,7 @@ import {
   pct,
   todayDateInTimezone,
 } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { GENERIC_TERMS, useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import { RoutineExceptionDialog } from "@/surfaces/bin/RoutineExceptionDialog";
@@ -360,12 +361,14 @@ function toRuleInput(rule: TimeRuleStatus, enabledOverride?: boolean): TimeRuleI
 
 export function BinTimeControlsTab({ overview, onRefreshOverview }: BinTimeControlsTabProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canSessionsControl = hasCap("sessions_control");
   const { bin } = overview;
   const subGroups = useMemo(() => overview.sub_groups ?? [], [overview.sub_groups]);
   const members = useMemo(() => overview.members ?? [], [overview.members]);
   const isHelper = overview.viewer_role === "helper";
-  const canEditRules = !isHelper && !overview.read_only_profile;
-  const canOperateDayToDay = !overview.read_only_profile;
+  const canEditRules = !isHelper && !overview.read_only_profile && canSessionsControl;
+  const canOperateDayToDay = !overview.read_only_profile && canSessionsControl;
 
   const [view, setView] = useState<BinTimeControlsView | null>(null);
   const [routines, setRoutines] = useState<FamilyRoutine[]>([]);
@@ -1175,6 +1178,20 @@ export function BinTimeControlsTab({ overview, onRefreshOverview }: BinTimeContr
       />
 
       {error && <ErrorBanner message={error} onRetry={() => void load(false)} />}
+
+      {!canSessionsControl && (
+        <div
+          role="status"
+          className="border-warning/35 bg-warning/10 text-warning-label flex items-start gap-2.5 rounded-xl border px-4 py-2.5 text-xs"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="min-w-0 leading-relaxed">
+            <strong>Read-only view:</strong> Editing {terms.schedules.toLowerCase()} and stopping
+            or pausing live streams require the{" "}
+            <code className="font-mono">admin:sessions:control</code> API key scope.
+          </div>
+        </div>
+      )}
 
       {summary?.history_degraded && (
         <div

@@ -248,6 +248,14 @@ type Service struct {
 	upstreamLastErrAt        time.Time
 	historyDegradedObserved  bool
 	playbackAdmissionEnabled bool
+
+	// Silo API key scope detection & capability cache (Issue #1)
+	capMu        sync.RWMutex
+	capCache     ServerCapabilities
+	capFetchedAt time.Time
+	capTTL       time.Duration
+	capCacheKey  string
+	capProbeMu   sync.Mutex
 }
 
 func (s *Service) ensureBinLocks() *keyedBinLocker {
@@ -485,6 +493,10 @@ func (s *Service) Configure(cfg Config) error {
 	s.reqMetaCache = make(map[string]cachedMediaDetail)
 	s.reqMetaMu.Unlock()
 	s.invalidateReadCache()
+	s.resetServerCapabilities()
+	if cl != nil && cl.Configured() {
+		s.probeServerCapabilitiesBestEffort(context.Background())
+	}
 	return nil
 }
 
@@ -510,27 +522,11 @@ func (s *Service) Configured() bool {
 	return s.client != nil && s.client.Configured()
 }
 
-// TestConfiguration verifies connectivity and core read scopes against Silo.
+// TestConfiguration verifies connectivity, core read scopes, and probes
+// optional least-privilege scopes against Silo.
 func TestConfiguration(ctx context.Context, cfg Config) (bool, string) {
-	if strings.TrimSpace(cfg.SiloBaseURL) == "" {
-		return false, "Silo Server Base URL is required."
-	}
-	if strings.TrimSpace(cfg.APIKey) == "" {
-		return false, "Scoped API Key is required."
-	}
-	cl := siloclient.New(cfg.SiloBaseURL, cfg.APIKey)
-	groups, err := cl.ListAccessGroups(ctx)
-	if err != nil {
-		return false, fmt.Sprintf("Failed to read access groups (%v). Ensure the API key includes admin:access-groups:subgroups (or admin:access-groups:read).", err)
-	}
-	users, err := cl.ListUsers(ctx)
-	if err != nil {
-		return false, fmt.Sprintf("Failed to read accounts (%v). Ensure the API key includes admin:users.", err)
-	}
-	if _, _, err := cl.ListSessions(ctx); err != nil {
-		return false, fmt.Sprintf("Failed to read playback sessions (%v). Ensure the API key includes admin:monitor:read or admin:sessions:summary:read.", err)
-	}
-	return true, fmt.Sprintf("Connected to Silo (%d access groups, %d accounts visible).", len(groups), len(users))
+	ok, msg, _, _ := testConfigurationWithProbe(ctx, cfg)
+	return ok, msg
 }
 
 // --- Bootstrap & Role Resolution ---
@@ -567,12 +563,13 @@ type BinSummary struct {
 }
 
 type BootstrapResponse struct {
-	Configured  bool                      `json:"configured"`
-	Viewer      Viewer                    `json:"viewer"`
-	DefaultMode string                    `json:"default_mode"` // "owner" | "manager" | "member" | "unconfigured" | "none"
-	ManagedBins []BinSummary              `json:"managed_bins"`
-	MemberBin   *BinSummary               `json:"member_bin,omitempty"`
-	Terminology store.ResolvedTerminology `json:"terminology"`
+	Configured         bool                      `json:"configured"`
+	Viewer             Viewer                    `json:"viewer"`
+	DefaultMode        string                    `json:"default_mode"` // "owner" | "manager" | "member" | "unconfigured" | "none"
+	ManagedBins        []BinSummary              `json:"managed_bins"`
+	MemberBin          *BinSummary               `json:"member_bin,omitempty"`
+	Terminology        store.ResolvedTerminology `json:"terminology"`
+	ServerCapabilities ServerCapabilities        `json:"server_capabilities"`
 }
 
 func (s *Service) Bootstrap(ctx context.Context, viewer Viewer) (BootstrapResponse, error) {
@@ -602,6 +599,8 @@ func (s *Service) Bootstrap(ctx context.Context, viewer Viewer) (BootstrapRespon
 		}
 		return resp, nil
 	}
+
+	resp.ServerCapabilities = s.ensureServerCapabilities(ctx)
 
 	bins := st.ListBins()
 	groups, _ := s.cachedListAccessGroups(ctx, cl)
@@ -968,6 +967,9 @@ func (s *Service) ApproveCrossBinDemand(ctx context.Context, viewer Viewer, requ
 	if err != nil {
 		return CrossBinDemandApproveResult{}, err
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminRequestsModerate, "Cross-Bin demand approval"); err != nil {
+		return CrossBinDemandApproveResult{}, err
+	}
 	defer s.invalidateReadCache()
 	ids := uniqueNonEmptyStrings(requestIDs)
 	if len(ids) == 0 {
@@ -1112,11 +1114,16 @@ func (s *Service) GetOwnerOverview(ctx context.Context, viewer Viewer) (OwnerOve
 		})
 	}
 
-	sessions, _, _ := cl.ListSessions(ctx)
+	var sessions []siloclient.PlaybackSession
+	if s.hasSessionsSummaryScope(ctx) {
+		sessions, _, _ = cl.ListSessions(ctx)
+	}
 	upgradeRadar := buildOwnerUpgradeRadar(bins, groupByID, childrenByParent, nonAdminMembers, sessions, s.now().UTC())
 	var demandRadar []CrossBinDemandItem
-	if reqs, reqErr := cl.ListRequests(ctx); reqErr == nil {
-		demandRadar = buildOwnerDemandRadar(bins, childrenByParent, nonAdminMembers, reqs)
+	if s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate) {
+		if reqs, reqErr := cl.ListRequests(ctx); reqErr == nil {
+			demandRadar = buildOwnerDemandRadar(bins, childrenByParent, nonAdminMembers, reqs)
+		}
 	}
 
 	return OwnerOverview{
@@ -2372,17 +2379,22 @@ func (s *Service) GetBinLiveStatus(ctx context.Context, binID string, viewer Vie
 		return BinLiveStatus{}, err
 	}
 
-	sessions, fullTelemetry, sessErr := s.cachedListSessions(ctx, cl)
-	if sessErr == nil && len(sessions) > 0 {
-		if unlock, ok := s.tryLockBin(scope.bin.ID); ok {
-			if freshBin, pErr := st.GetBin(scope.bin.ID); pErr == nil {
-				scope.bin = freshBin
+	var sessions []siloclient.PlaybackSession
+	var fullTelemetry bool
+	var sessErr error
+	if s.hasSessionsSummaryScope(ctx) {
+		sessions, fullTelemetry, sessErr = s.cachedListSessions(ctx, cl)
+		if sessErr == nil && len(sessions) > 0 {
+			if unlock, ok := s.tryLockBin(scope.bin.ID); ok {
+				if freshBin, pErr := st.GetBin(scope.bin.ID); pErr == nil {
+					scope.bin = freshBin
+				}
+				s.observeBinDevicesLocked(ctx, st, cl, scope, sessions)
+				if freshBin, pErr := st.GetBin(scope.bin.ID); pErr == nil {
+					scope.bin = freshBin
+				}
+				unlock()
 			}
-			s.observeBinDevicesLocked(ctx, st, cl, scope, sessions)
-			if freshBin, pErr := st.GetBin(scope.bin.ID); pErr == nil {
-				scope.bin = freshBin
-			}
-			unlock()
 		}
 	}
 
@@ -2395,18 +2407,22 @@ func (s *Service) GetBinLiveStatus(ctx context.Context, binID string, viewer Vie
 	}
 
 	pendingReq := 0
-	if reqs, err := s.cachedListRequests(ctx, cl); err == nil {
-		for _, r := range reqs {
-			if scope.memberIDSet[r.NumericUserID()] && isPendingMediaRequest(r) {
-				pendingReq++
+	if s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate) {
+		if reqs, err := s.cachedListRequests(ctx, cl); err == nil {
+			for _, r := range reqs {
+				if scope.memberIDSet[r.NumericUserID()] && isPendingMediaRequest(r) {
+					pendingReq++
+				}
 			}
 		}
 	}
 	pendingInv := 0
-	if invs, err := s.cachedListInvitations(ctx, cl); err == nil {
-		for _, inv := range invs {
-			if _, ok := scope.groupByID[inv.NumericGroupID()]; ok && inv.Status == "pending" {
-				pendingInv++
+	if s.hasScope(ctx, siloclient.ScopeAdminInvitations) {
+		if invs, err := s.cachedListInvitations(ctx, cl); err == nil {
+			for _, inv := range invs {
+				if _, ok := scope.groupByID[inv.NumericGroupID()]; ok && inv.Status == "pending" {
+					pendingInv++
+				}
 			}
 		}
 	}
@@ -2449,12 +2465,20 @@ func (s *Service) GetBinOverview(ctx context.Context, binID string, viewer Viewe
 		return BinOverview{}, err
 	}
 
-	sessions, fullTelemetry, sessErr := s.cachedListSessions(ctx, cl)
+	var sessions []siloclient.PlaybackSession
+	var fullTelemetry bool
+	var sessErr error
+	if s.hasSessionsSummaryScope(ctx) {
+		sessions, fullTelemetry, sessErr = s.cachedListSessions(ctx, cl)
+	}
+	canInvites := s.hasScope(ctx, siloclient.ScopeAdminInvitations)
 	needsHelperReconcile := false
-	for _, meta := range scope.bin.InviteMeta {
-		if meta.IntendedRole == store.ManagerRoleHelper && meta.RevokedAt == nil && meta.ClaimedAt == nil {
-			needsHelperReconcile = true
-			break
+	if canInvites {
+		for _, meta := range scope.bin.InviteMeta {
+			if meta.IntendedRole == store.ManagerRoleHelper && meta.RevokedAt == nil && meta.ClaimedAt == nil {
+				needsHelperReconcile = true
+				break
+			}
 		}
 	}
 	if (sessErr == nil && len(sessions) > 0) || needsHelperReconcile {
@@ -2486,18 +2510,22 @@ func (s *Service) GetBinOverview(ctx context.Context, binID string, viewer Viewe
 	}
 
 	pendingReq := 0
-	if reqs, err := s.cachedListRequests(ctx, cl); err == nil {
-		for _, r := range reqs {
-			if scope.memberIDSet[r.NumericUserID()] && isPendingMediaRequest(r) {
-				pendingReq++
+	if s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate) {
+		if reqs, err := s.cachedListRequests(ctx, cl); err == nil {
+			for _, r := range reqs {
+				if scope.memberIDSet[r.NumericUserID()] && isPendingMediaRequest(r) {
+					pendingReq++
+				}
 			}
 		}
 	}
 	pendingInv := 0
-	if invs, err := s.cachedListInvitations(ctx, cl); err == nil {
-		for _, inv := range invs {
-			if _, ok := scope.groupByID[inv.NumericGroupID()]; ok && inv.Status == "pending" {
-				pendingInv++
+	if canInvites {
+		if invs, err := s.cachedListInvitations(ctx, cl); err == nil {
+			for _, inv := range invs {
+				if _, ok := scope.groupByID[inv.NumericGroupID()]; ok && inv.Status == "pending" {
+					pendingInv++
+				}
 			}
 		}
 	}
@@ -2590,6 +2618,9 @@ func (s *Service) StopBinSession(ctx context.Context, binID, sessionID, reason s
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return errForbidden("Stopping live streams is disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Stopping live streams"); err != nil {
+		return err
+	}
 	defer s.invalidateReadCache()
 	sessions, _, err := cl.ListSessions(ctx)
 	if err != nil {
@@ -2648,6 +2679,9 @@ func (s *Service) MessageBinSession(ctx context.Context, binID, sessionID, text 
 	}
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return errForbidden("Playback session controls are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Messaging live sessions"); err != nil {
+		return err
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -2783,6 +2817,9 @@ func (s *Service) CreateSubBin(ctx context.Context, binID string, viewer Viewer,
 	if !viewer.Admin && !scope.bin.AllowSubBins {
 		return siloclient.AccessGroup{}, errForbidden("Sub-Bins are disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminAccessGroupsSubgroups, "Sub-group management"); err != nil {
+		return siloclient.AccessGroup{}, err
+	}
 	defer s.invalidateReadCache()
 	if strings.TrimSpace(in.Name) == "" {
 		return siloclient.AccessGroup{}, errBadRequest("Sub-Bin name is required.")
@@ -2815,6 +2852,9 @@ func (s *Service) UpdateSubBin(ctx context.Context, binID string, subGroupID int
 	}
 	if !viewer.Admin && !scope.bin.AllowSubBins {
 		return siloclient.AccessGroup{}, errForbidden("Sub-Bins are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminAccessGroupsSubgroups, "Sub-group management"); err != nil {
+		return siloclient.AccessGroup{}, err
 	}
 	defer s.invalidateReadCache()
 	if subGroupID == scope.parent.NumericID() {
@@ -2878,6 +2918,9 @@ func (s *Service) DeleteSubBin(ctx context.Context, binID string, subGroupID int
 	}
 	if !viewer.Admin && !scope.bin.AllowSubBins {
 		return errForbidden("Sub-Bins are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminAccessGroupsSubgroups, "Sub-group management"); err != nil {
+		return err
 	}
 	defer s.invalidateReadCache()
 	if subGroupID == scope.parent.NumericID() {
@@ -3945,6 +3988,9 @@ func (s *Service) CreateMemberProfile(ctx context.Context, binID string, userID 
 	if err != nil {
 		return siloclient.UserProfile{}, err
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersProfiles, "Profile management"); err != nil {
+		return siloclient.UserProfile{}, err
+	}
 	member, err := scope.assertMemberInBin(userID)
 	if err != nil {
 		return siloclient.UserProfile{}, err
@@ -3988,6 +4034,9 @@ func (s *Service) UpdateMemberProfile(ctx context.Context, binID string, userID 
 	defer unlock()
 	st, cl, scope, err := s.authorizeManager(ctx, binID, viewer, true)
 	if err != nil {
+		return siloclient.UserProfile{}, err
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersProfiles, "Profile management"); err != nil {
 		return siloclient.UserProfile{}, err
 	}
 	member, err := scope.assertMemberInBin(userID)
@@ -4051,6 +4100,9 @@ func (s *Service) DeleteMemberProfile(ctx context.Context, binID string, userID 
 	if err != nil {
 		return err
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersProfiles, "Profile management"); err != nil {
+		return err
+	}
 	member, err := scope.assertMemberInBin(userID)
 	if err != nil {
 		return err
@@ -4093,6 +4145,9 @@ func (s *Service) DeleteMemberProfile(ctx context.Context, binID string, userID 
 func (s *Service) SearchBinCatalog(ctx context.Context, binID, query string, viewer Viewer) ([]siloclient.CatalogItem, error) {
 	_, cl, scope, err := s.authorizeManager(ctx, binID, viewer, false)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCatalogRead, "Catalog search"); err != nil {
 		return nil, err
 	}
 	// Resolve a Bin-scoped profile so the catalog picker strictly enforces
@@ -4232,6 +4287,9 @@ func (s *Service) CreateCollection(ctx context.Context, binID string, viewer Vie
 	if !viewer.Admin && !scope.bin.AllowSharedCollections {
 		return store.SharedCollection{}, errForbidden("Shared Collections are disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCollections, "Shared collections"); err != nil {
+		return store.SharedCollection{}, err
+	}
 	if strings.TrimSpace(in.Title) == "" {
 		return store.SharedCollection{}, errBadRequest("Collection title is required.")
 	}
@@ -4282,6 +4340,9 @@ func (s *Service) UpdateCollection(ctx context.Context, binID, colID string, vie
 	}
 	if !viewer.Admin && !scope.bin.AllowSharedCollections {
 		return store.SharedCollection{}, errForbidden("Shared Collections are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCollections, "Shared collections"); err != nil {
+		return store.SharedCollection{}, err
 	}
 	if strings.TrimSpace(in.Title) == "" {
 		return store.SharedCollection{}, errBadRequest("Collection title is required.")
@@ -4394,6 +4455,9 @@ func (s *Service) DeleteCollectionWithResult(ctx context.Context, binID, colID s
 	}
 	if !viewer.Admin && !scope.bin.AllowSharedCollections {
 		return CollectionDeleteResult{}, errForbidden("Shared Collections are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCollections, "Shared collections"); err != nil {
+		return CollectionDeleteResult{}, err
 	}
 	col, err := st.GetCollection(binID, colID)
 	if errors.Is(err, store.ErrCollectionNotFound) {
@@ -4607,6 +4671,9 @@ func (s *Service) ToggleSourceCollectionShare(ctx context.Context, binID string,
 	}
 	if !viewer.Admin && !scope.bin.AllowSharedCollections {
 		return SourceCollectionItem{}, errForbidden("Shared Collections are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCollections, "Shared collections"); err != nil {
+		return SourceCollectionItem{}, err
 	}
 	if in.SourceUserID == 0 {
 		in.SourceUserID = viewer.UserID
@@ -4869,6 +4936,9 @@ func (s *Service) SyncCollection(ctx context.Context, binID, colID string, viewe
 	}
 	if !viewer.Admin && !scope.bin.AllowSharedCollections {
 		return store.SharedCollection{}, errForbidden("Shared Collections are disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCollections, "Shared collections"); err != nil {
+		return store.SharedCollection{}, err
 	}
 	synced, err := s.syncCollectionMembersWithOptions(ctx, st, cl, scope, colID, scope.members, viewer.UserID, collectionSyncOptions{force: true})
 	if err != nil {
@@ -5452,6 +5522,9 @@ func (s *Service) sweepPendingMirrorCleanupsForBinLocked(ctx context.Context, st
 }
 
 func (s *Service) sweepPendingMirrorCleanupsWithSnapshot(ctx context.Context, st *store.Store, cl *siloclient.Client) int {
+	if !s.hasScope(ctx, siloclient.ScopeAdminUsersCollections) {
+		return 0
+	}
 	pending := st.ListPendingMirrorCleanups("")
 	if len(pending) == 0 {
 		return 0
@@ -6007,6 +6080,9 @@ func (s *Service) SaveHomeLayout(ctx context.Context, binID string, viewer Viewe
 	if !viewer.Admin && !scope.bin.AllowHomeLayout {
 		return store.Bin{}, errForbidden("Default Home layout management is disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Home Screen layout management"); err != nil {
+		return store.Bin{}, err
+	}
 	applyMode, err := validateHomeApplyMode(in.ApplyMode, scope.bin.HomeApplyMode)
 	if err != nil {
 		return store.Bin{}, err
@@ -6059,6 +6135,9 @@ func (s *Service) UpsertScopedHomeLayout(ctx context.Context, binID string, view
 	}
 	if !viewer.Admin && !scope.bin.AllowHomeLayout {
 		return HomeLayoutView{}, errForbidden("Default Home layout management is disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Home Screen layout management"); err != nil {
+		return HomeLayoutView{}, err
 	}
 
 	scopeKind := strings.ToLower(strings.TrimSpace(in.ScopeKind))
@@ -6224,6 +6303,9 @@ func (s *Service) DeleteScopedHomeLayout(ctx context.Context, binID, scopeID str
 	if !viewer.Admin && !scope.bin.AllowHomeLayout {
 		return HomeLayoutView{}, errForbidden("Default Home layout management is disabled for this Bin.")
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Home Screen layout management"); err != nil {
+		return HomeLayoutView{}, err
+	}
 
 	var removed store.ScopedHomeLayout
 	found := false
@@ -6297,6 +6379,9 @@ func (s *Service) PushScopedHomeLayout(ctx context.Context, binID, scopeID strin
 	}
 	if !viewer.Admin && !scope.bin.AllowHomeLayout {
 		return HomeLayoutPushResult{}, errForbidden("Default Home layout management is disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Home Screen layout management"); err != nil {
+		return HomeLayoutPushResult{}, err
 	}
 
 	var targetLayout store.ScopedHomeLayout
@@ -6459,6 +6544,9 @@ func (s *Service) PushHomeLayout(ctx context.Context, binID string, targetUserID
 	}
 	if !viewer.Admin && !scope.bin.AllowHomeLayout {
 		return HomeLayoutPushResult{}, errForbidden("Default Home layout management is disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Home Screen layout management"); err != nil {
+		return HomeLayoutPushResult{}, err
 	}
 	return s.pushHomeLayoutWithScope(ctx, st, cl, scope, targetUserID, viewer.UserID, viewer.UserName)
 }
@@ -6659,7 +6747,9 @@ func (s *Service) GetBinInvitesAndRequests(ctx context.Context, binID string, vi
 	if err != nil {
 		return BinInvitesView{}, err
 	}
-	if len(scope.bin.InviteMeta) > 0 {
+	canInvites := s.hasScope(ctx, siloclient.ScopeAdminInvitations)
+	canRequests := s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate)
+	if canInvites && len(scope.bin.InviteMeta) > 0 {
 		unlock := s.lockBin(scope.bin.ID)
 		if freshBin, pErr := st.GetBin(scope.bin.ID); pErr == nil {
 			scope.bin = freshBin
@@ -6676,45 +6766,49 @@ func (s *Service) GetBinInvitesAndRequests(ctx context.Context, binID string, vi
 		Requests:    []BinRequestView{},
 		InviteMeta:  scope.bin.InviteMeta,
 	}
-	if invs, err := cl.ListInvitations(ctx); err == nil {
-		for _, inv := range invs {
-			if _, ok := scope.groupByID[inv.NumericGroupID()]; ok {
-				view.Invitations = append(view.Invitations, inv)
-			}
-		}
-	}
-	if codes, err := cl.ListInviteCodes(ctx); err == nil {
-		owned := make(map[string]bool, len(scope.bin.InviteCodeIDs))
-		for _, id := range scope.bin.InviteCodeIDs {
-			owned[id] = true
-		}
-		for _, c := range codes {
-			if owned[c.ID] {
-				view.InviteCodes = append(view.InviteCodes, c)
-			}
-		}
-	}
-	if reqs, err := cl.ListRequests(ctx); err == nil {
-		receiptByReqID := make(map[string]store.DecisionReceipt, len(scope.bin.ApprovalReceipts))
-		for _, rcpt := range scope.bin.ApprovalReceipts {
-			if rcpt.ItemKind == store.ReceiptItemKindMediaRequest && rcpt.ItemID != "" {
-				receiptByReqID[rcpt.ItemID] = rcpt
-			}
-		}
-		for _, r := range reqs {
-			if m, ok := scope.memberByID[r.NumericUserID()]; ok {
-				var rcptPtr *store.DecisionReceipt
-				if rcpt, ok := receiptByReqID[r.ID]; ok {
-					cp := rcpt
-					rcptPtr = &cp
+	if canInvites {
+		if invs, err := cl.ListInvitations(ctx); err == nil {
+			for _, inv := range invs {
+				if _, ok := scope.groupByID[inv.NumericGroupID()]; ok {
+					view.Invitations = append(view.Invitations, inv)
 				}
-				prog, followers := formatBinRequestProgressForManager(scope.bin, r, rcptPtr, s.currentTerms())
-				view.Requests = append(view.Requests, BinRequestView{
-					MediaRequest:      r,
-					RequesterUsername: m.Username,
-					Progress:          &prog,
-					FollowerCount:     followers,
-				})
+			}
+		}
+		if codes, err := cl.ListInviteCodes(ctx); err == nil {
+			owned := make(map[string]bool, len(scope.bin.InviteCodeIDs))
+			for _, id := range scope.bin.InviteCodeIDs {
+				owned[id] = true
+			}
+			for _, c := range codes {
+				if owned[c.ID] {
+					view.InviteCodes = append(view.InviteCodes, c)
+				}
+			}
+		}
+	}
+	if canRequests {
+		if reqs, err := cl.ListRequests(ctx); err == nil {
+			receiptByReqID := make(map[string]store.DecisionReceipt, len(scope.bin.ApprovalReceipts))
+			for _, rcpt := range scope.bin.ApprovalReceipts {
+				if rcpt.ItemKind == store.ReceiptItemKindMediaRequest && rcpt.ItemID != "" {
+					receiptByReqID[rcpt.ItemID] = rcpt
+				}
+			}
+			for _, r := range reqs {
+				if m, ok := scope.memberByID[r.NumericUserID()]; ok {
+					var rcptPtr *store.DecisionReceipt
+					if rcpt, ok := receiptByReqID[r.ID]; ok {
+						cp := rcpt
+						rcptPtr = &cp
+					}
+					prog, followers := formatBinRequestProgressForManager(scope.bin, r, rcptPtr, s.currentTerms())
+					view.Requests = append(view.Requests, BinRequestView{
+						MediaRequest:      r,
+						RequesterUsername: m.Username,
+						Progress:          &prog,
+						FollowerCount:     followers,
+					})
+				}
 			}
 		}
 	}
@@ -6750,6 +6844,9 @@ func (s *Service) CreateBinInvite(ctx context.Context, binID string, viewer View
 	defer unlock()
 	st, cl, scope, err := s.authorizeManager(ctx, binID, viewer, true)
 	if err != nil {
+		return siloclient.InvitationDelivery{}, err
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminInvitations, "Invitations"); err != nil {
 		return siloclient.InvitationDelivery{}, err
 	}
 	defer s.invalidateReadCache()
@@ -6878,6 +6975,9 @@ func (s *Service) RevokeBinInvite(ctx context.Context, binID, inviteID string, v
 	if err != nil {
 		return err
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminInvitations, "Invitations"); err != nil {
+		return err
+	}
 	defer s.invalidateReadCache()
 	invs, err := cl.ListInvitations(ctx)
 	if err != nil {
@@ -6946,6 +7046,9 @@ func (s *Service) CreateBinInviteCode(ctx context.Context, binID string, viewer 
 	defer unlock()
 	st, cl, scope, err := s.authorizeManager(ctx, binID, viewer, true)
 	if err != nil {
+		return siloclient.InviteCode{}, err
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminInvitations, "Invite codes"); err != nil {
 		return siloclient.InviteCode{}, err
 	}
 	defer s.invalidateReadCache()
@@ -7020,6 +7123,9 @@ func (s *Service) TopUpBinInviteCode(ctx context.Context, binID, codeID string, 
 	if err != nil {
 		return siloclient.InviteCode{}, err
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminInvitations, "Invite codes"); err != nil {
+		return siloclient.InviteCode{}, err
+	}
 	if !slices.Contains(scope.bin.InviteCodeIDs, codeID) {
 		return siloclient.InviteCode{}, errForbidden("Invite code does not belong to this Bin.")
 	}
@@ -7088,6 +7194,9 @@ func (s *Service) UpdateBinInviteCode(ctx context.Context, binID, codeID string,
 	defer unlock()
 	st, cl, scope, err := s.authorizeManager(ctx, binID, viewer, true)
 	if err != nil {
+		return siloclient.InviteCode{}, err
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminInvitations, "Invite codes"); err != nil {
 		return siloclient.InviteCode{}, err
 	}
 	defer s.invalidateReadCache()
@@ -7262,6 +7371,9 @@ func (s *Service) DeleteBinInviteCode(ctx context.Context, binID, codeID string,
 	if err != nil {
 		return err
 	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminInvitations, "Invite codes"); err != nil {
+		return err
+	}
 	defer s.invalidateReadCache()
 	if !slices.Contains(scope.bin.InviteCodeIDs, codeID) {
 		return errForbidden("Invite code does not belong to this Bin.")
@@ -7328,6 +7440,9 @@ func (s *Service) ModerateBinRequest(ctx context.Context, binID, requestID, deci
 	}
 	if !viewer.Admin && !scope.bin.AllowRequestModeration {
 		return errForbidden("Request moderation is disabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminRequestsModerate, "Media request moderation"); err != nil {
+		return err
 	}
 	defer s.invalidateReadCache()
 	reqs, err := cl.ListRequests(ctx)
@@ -7685,6 +7800,23 @@ func resolveMemberHubActingProfile(ctx context.Context, cl *siloclient.Client, v
 	return actingProf, isPrimaryProfile, scopedProfileID
 }
 
+func (s *Service) resolveMemberHubActingProfile(ctx context.Context, cl *siloclient.Client, viewer Viewer) (actingProf siloclient.UserProfile, isPrimaryProfile bool, scopedProfileID string) {
+	if !s.hasScope(ctx, siloclient.ScopeAdminUsersProfiles) {
+		rawProfileID := strings.TrimSpace(viewer.ProfileID)
+		isPrimary := viewer.ProfilePrimary || rawProfileID == ""
+		actingProf = siloclient.UserProfile{
+			ID:        rawProfileID,
+			Name:      strings.TrimSpace(viewer.ProfileName),
+			IsPrimary: isPrimary,
+		}
+		if !isPrimary {
+			scopedProfileID = rawProfileID
+		}
+		return actingProf, isPrimary, scopedProfileID
+	}
+	return resolveMemberHubActingProfile(ctx, cl, viewer)
+}
+
 func (s *Service) GetMemberHub(ctx context.Context, viewer Viewer) (MemberHubView, error) {
 	st, cl, err := s.deps()
 	if err != nil {
@@ -7738,7 +7870,13 @@ func (s *Service) GetMemberHub(ctx context.Context, viewer Viewer) (MemberHubVie
 	}
 
 	// Aggregate anonymous pool counts only (never expose other members' viewing titles!).
-	sessions, _, sessErr := cl.ListSessions(ctx)
+	var sessions []siloclient.PlaybackSession
+	var sessErr error
+	if s.hasSessionsSummaryScope(ctx) {
+		sessions, _, sessErr = cl.ListSessions(ctx)
+	} else {
+		sessErr = errors.New("sessions summary scope not granted")
+	}
 	activeStreams, activeTranscodes := 0, 0
 	for _, sess := range sessions {
 		if scope.memberIDSet[sess.NumericUserID()] {
@@ -7769,39 +7907,42 @@ func (s *Service) GetMemberHub(ctx context.Context, viewer Viewer) (MemberHubVie
 	}
 
 	// Resolve the acting profile authoritatively from Silo (shared with Time Bank redemption).
-	actingProf, isPrimaryProfile, scopedProfileID := resolveMemberHubActingProfile(ctx, cl, viewer)
+	actingProf, isPrimaryProfile, scopedProfileID := s.resolveMemberHubActingProfile(ctx, cl, viewer)
 
+	canCollections := s.hasScope(ctx, siloclient.ScopeAdminUsersCollections)
 	cols := make([]MemberHubCollection, 0)
-	for _, col := range st.ListCollections(bin.ID) {
-		isSourceProf := col.SourceCollectionID != "" && col.SourceUserID == viewer.UserID &&
-			((col.SourceProfileID != "" && actingProf.ID == col.SourceProfileID) || (col.SourceProfileID == "" && actingProf.IsPrimary))
-		if !isSourceProf && !collectionTargetsProfile(col, me, actingProf) {
-			continue
-		}
-		synced := 0
-		if isSourceProf {
-			synced = len(col.ItemIDs)
-		} else {
-			if actingProf.ID != "" {
-				if ms, ok := col.Mirrors[fmt.Sprintf("%d:%s", viewer.UserID, actingProf.ID)]; ok {
-					synced = ms.SyncedItems
-				}
+	if canCollections {
+		for _, col := range st.ListCollections(bin.ID) {
+			isSourceProf := col.SourceCollectionID != "" && col.SourceUserID == viewer.UserID &&
+				((col.SourceProfileID != "" && actingProf.ID == col.SourceProfileID) || (col.SourceProfileID == "" && actingProf.IsPrimary))
+			if !isSourceProf && !collectionTargetsProfile(col, me, actingProf) {
+				continue
+			}
+			synced := 0
+			if isSourceProf {
+				synced = len(col.ItemIDs)
 			} else {
-				for _, ms := range col.Mirrors {
-					if ms.UserID == viewer.UserID {
+				if actingProf.ID != "" {
+					if ms, ok := col.Mirrors[fmt.Sprintf("%d:%s", viewer.UserID, actingProf.ID)]; ok {
 						synced = ms.SyncedItems
-						break
+					}
+				} else {
+					for _, ms := range col.Mirrors {
+						if ms.UserID == viewer.UserID {
+							synced = ms.SyncedItems
+							break
+						}
 					}
 				}
 			}
+			cols = append(cols, MemberHubCollection{
+				ID:          col.ID,
+				Title:       col.Title,
+				Description: col.Description,
+				SyncedItems: synced,
+				TotalItems:  len(col.ItemIDs),
+			})
 		}
-		cols = append(cols, MemberHubCollection{
-			ID:          col.ID,
-			Title:       col.Title,
-			Description: col.Description,
-			SyncedItems: synced,
-			TotalItems:  len(col.ItemIDs),
-		})
 	}
 
 	grp := scope.groupByID[gid]
@@ -7885,7 +8026,9 @@ func (s *Service) GetMemberHub(ctx context.Context, viewer Viewer) (MemberHubVie
 	var histErr error
 	var memberSessions []siloclient.PlaybackSession
 	memberSessionsOK := sessErr == nil
-	if isPrimaryProfile {
+	if !s.hasScope(ctx, siloclient.ScopeAdminMonitorRead) {
+		histErr = errors.New("monitor read scope not granted")
+	} else if isPrimaryProfile {
 		history30d, histErr = cl.ListPlaybackHistory(ctx, viewer.UserID, "", now.Add(-30*24*time.Hour))
 		memberSessions = sessions
 	} else if scopedProfileID != "" {
@@ -7906,7 +8049,10 @@ func (s *Service) GetMemberHub(ctx context.Context, viewer Viewer) (MemberHubVie
 	transcodeTip := s.buildMemberTranscodeTipFromHistory(scope, viewer.UserID, scopedProfileID, history30d, histErr == nil, memberSessions, memberSessionsOK, now)
 	memberRewind := s.buildMemberRewindFromHistory(viewer.UserID, scopedProfileID, history30d, histErr == nil, memberSessions, memberSessionsOK, now)
 	memberOnboarding := buildMemberOnboardingView(bin, viewer.UserID, gid, grp.Name)
-	newThisWeek := fetchNewInBinThisWeek(ctx, cl, viewer.UserID, actingProf.ID, now, 16)
+	var newThisWeek []NewArrivalItem
+	if s.hasScope(ctx, siloclient.ScopeAdminUsersCatalogRead) {
+		newThisWeek = fetchNewInBinThisWeek(ctx, cl, viewer.UserID, actingProf.ID, now, 16)
+	}
 	timeBank := s.buildMemberHubTimeBank(st, bin, me, gid, strings.TrimSpace(actingProf.ID), isPrimaryProfile)
 	myAsks := listMemberAsksForViewer(bin, viewer.UserID, isPrimaryProfile, scopedProfileID)
 	myReceipts := listMemberReceiptsForViewer(bin, viewer.UserID, isPrimaryProfile, scopedProfileID)
@@ -7915,11 +8061,12 @@ func (s *Service) GetMemberHub(ctx context.Context, viewer Viewer) (MemberHubVie
 		cp := myReceipts[0]
 		latestReceipt = &cp
 	}
+	canHomeSections := s.hasScope(ctx, siloclient.ScopeAdminUsersSections)
 	effHome, hasHome := resolveEffectiveHomeLayoutForProfile(scope, viewer.UserID, gid, actingProf)
 	homeLayoutSource := ""
 	homeLayoutApplyMode := ""
 	homeLayoutAppliedAt := ""
-	if bin.AllowHomeLayout && hasHome {
+	if canHomeSections && bin.AllowHomeLayout && hasHome {
 		homeLayoutSource = effHome.SourceLabel
 		homeLayoutApplyMode = effHome.ApplyMode
 		homeLayoutAppliedAt = effHome.AppliedAt
@@ -7950,7 +8097,7 @@ func (s *Service) GetMemberHub(ctx context.Context, viewer Viewer) (MemberHubVie
 		PoolMaxTranscodes:   scope.parent.GroupMaxTranscodes,
 		Collections:         cols,
 		NewThisWeek:         newThisWeek,
-		HomeLayoutAvailable: bin.AllowHomeLayout && hasHome && len(effHome.Rows) > 0,
+		HomeLayoutAvailable: canHomeSections && bin.AllowHomeLayout && hasHome && len(effHome.Rows) > 0,
 		HomeLayoutAppliedAt: homeLayoutAppliedAt,
 		HomeLayoutSource:    homeLayoutSource,
 		HomeLayoutApplyMode: homeLayoutApplyMode,
@@ -7989,6 +8136,9 @@ func (s *Service) ApplyMemberHomeLayout(ctx context.Context, viewer Viewer) (Hom
 	}
 	if !bin.AllowHomeLayout {
 		return HomeLayoutPushResult{}, errForbidden("Default Home layout is not enabled for this Bin.")
+	}
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersSections, "Home Screen layout application"); err != nil {
+		return HomeLayoutPushResult{}, err
 	}
 	unlock := s.lockBin(bin.ID)
 	defer unlock()
@@ -8113,32 +8263,48 @@ func (s *Service) ReconcileAll(ctx context.Context) (ReconcileSummary, error) {
 	}
 	defer s.reconcileRunning.Store(false)
 
-	snap, snapErr := fetchSiloSnapshot(ctx, cl, true, true)
+	canSessions := s.hasSessionsSummaryScope(ctx)
+	canSessionsControl := s.hasScope(ctx, siloclient.ScopeAdminSessionsControl)
+	canCollections := s.hasScope(ctx, siloclient.ScopeAdminUsersCollections)
+	canHomeSections := s.hasScope(ctx, siloclient.ScopeAdminUsersSections)
+	canRequests := s.hasScope(ctx, siloclient.ScopeAdminRequestsModerate)
+	canMonitor := s.hasScope(ctx, siloclient.ScopeAdminMonitorRead)
+	canInvites := s.hasScope(ctx, siloclient.ScopeAdminInvitations)
+
+	snap, snapErr := fetchSiloSnapshot(ctx, cl, canSessions, canRequests)
 	if snapErr != nil {
 		snap = nil
 	}
 
 	var snapSessions []siloclient.PlaybackSession
 	snapSessionsOK := false
-	if snap != nil && snap.sessionsOK {
-		snapSessions = snap.sessions
-		snapSessionsOK = true
-	} else if ls, _, lsErr := cl.ListSessions(ctx); lsErr == nil {
-		snapSessions = ls
-		snapSessionsOK = true
+	if canSessions {
+		if snap != nil && snap.sessionsOK {
+			snapSessions = snap.sessions
+			snapSessionsOK = true
+		} else if ls, _, lsErr := cl.ListSessions(ctx); lsErr == nil {
+			snapSessions = ls
+			snapSessionsOK = true
+		}
 	}
 
 	out := ReconcileSummary{}
 
 	// F22: Run safety-critical expiry & enforcement BEFORE bulk collection/home sync.
 	out.TimedPassesReverted = s.sweepExpiredTimedPassesWithSnapshot(ctx, st, cl, snap)
-	if enforceRes, err := s.enforceTimeControlsWithSnapshot(ctx, st, cl, snap); err == nil {
-		out.TimeWarningsSent = enforceRes.WarningsSent
-		out.TimeSessionsStopped = enforceRes.SessionsStopped
+	if canSessions && canSessionsControl {
+		if enforceRes, err := s.enforceTimeControlsWithSnapshot(ctx, st, cl, snap); err == nil {
+			out.TimeWarningsSent = enforceRes.WarningsSent
+			out.TimeSessionsStopped = enforceRes.SessionsStopped
+		}
 	}
 
-	out.HomeSchedulesSynced = s.syncScheduledHomeLayoutsWithSnapshot(ctx, st, cl, snap)
-	out.MirrorCleanupsDone = s.sweepPendingMirrorCleanupsWithSnapshot(ctx, st, cl)
+	if canHomeSections {
+		out.HomeSchedulesSynced = s.syncScheduledHomeLayoutsWithSnapshot(ctx, st, cl, snap)
+	}
+	if canCollections {
+		out.MirrorCleanupsDone = s.sweepPendingMirrorCleanupsWithSnapshot(ctx, st, cl)
+	}
 
 	// F23: Shared per-tick history cache across all Bins for initial device baselines.
 	tickHistoryCache := newReconcileCache()
@@ -8181,14 +8347,18 @@ func (s *Service) ReconcileAll(ctx context.Context) (ReconcileSummary, error) {
 		// Run fast local/device/bank work and snapshot collection IDs under Bin lock.
 		batch := newReconcileBinBatch()
 		out.BinsProcessed++
-		if snapSessionsOK {
+		if snapSessionsOK && canMonitor {
 			s.observeBinDevicesWithCacheLocked(ctx, st, cl, scope, snapSessions, tickHistoryCache, batch)
 		}
-		s.reconcilePendingHelperInvitesLocked(ctx, st, cl, scope)
-		s.processScreenTimeBankRolloversLocked(ctx, st, cl, scope, snapSessions, snapSessionsOK)
+		if canInvites {
+			s.reconcilePendingHelperInvitesLocked(ctx, st, cl, scope)
+		}
+		if canMonitor {
+			s.processScreenTimeBankRolloversLocked(ctx, st, cl, scope, snapSessions, snapSessionsOK)
+		}
 
-		allowCols := freshBin.AllowSharedCollections
-		allowHome := freshBin.AllowHomeLayout
+		allowCols := freshBin.AllowSharedCollections && canCollections
+		allowHome := freshBin.AllowHomeLayout && canHomeSections
 		var colsSnapshot []store.SharedCollection
 		if allowCols || allowHome {
 			colsSnapshot = st.ListCollections(freshBin.ID)
@@ -8284,9 +8454,13 @@ func (s *Service) ReconcileAll(ctx context.Context) (ReconcileSummary, error) {
 	}
 
 	var moderatedIDs map[string]bool
-	out.RequestsAutoApproved, out.RequestsAutoDeclined, moderatedIDs = s.evaluateAllBinRequestAutoRulesWithSnapshot(ctx, st, cl, snap)
-	out.RequestReadyNotificationsSent = s.reconcileRequestReadinessWithSnapshot(ctx, st, cl, snap)
-	s.recordPoolContentionAndAlertsWithSnapshot(ctx, st, cl, snap)
+	if canRequests {
+		out.RequestsAutoApproved, out.RequestsAutoDeclined, moderatedIDs = s.evaluateAllBinRequestAutoRulesWithSnapshot(ctx, st, cl, snap)
+		out.RequestReadyNotificationsSent = s.reconcileRequestReadinessWithSnapshot(ctx, st, cl, snap)
+	}
+	if canSessions {
+		s.recordPoolContentionAndAlertsWithSnapshot(ctx, st, cl, snap)
+	}
 	s.checkNewRequestsAndWeeklyDigestsWithSnapshot(ctx, st, cl, snap, moderatedIDs)
 	if sweepRes, err := s.sweepAllLifecyclesWithSnapshot(ctx, st, cl, snap); err == nil {
 		out.LifecycleExpiredSwept = sweepRes.ExpiredDisabled + sweepRes.ExpiredDeleted

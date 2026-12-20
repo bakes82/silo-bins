@@ -36,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import type {
@@ -63,6 +64,9 @@ export function FamilySetupPanel({
   onRefreshOverview,
 }: FamilySetupPanelProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canInvitations = hasCap("invitations");
+  const canProfiles = hasCap("profiles");
   const { bin, parent_group: parent } = overview;
   const members = useMemo(() => overview.members ?? [], [overview.members]);
 
@@ -329,55 +333,59 @@ export function FamilySetupPanel({
                   </div>
 
                   <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-                    <button
-                      type="button"
-                      disabled={noSeatsLeft}
-                      onClick={() => {
-                        setHelperEmail("");
-                        setHelperNote("");
-                        setHelperDelivery("link");
-                        setHelperDeliveryResult(null);
-                        setHelperDialogOpen(true);
-                      }}
-                      className={cn(
-                        "border-border bg-surface/60 hover:border-primary/40 hover:bg-primary/5 flex flex-col items-start gap-1.5 rounded-xl border p-3 text-start transition-colors",
-                        noSeatsLeft && "cursor-not-allowed opacity-55",
-                      )}
-                    >
-                      <div className="flex w-full items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                          <ShieldCheck className="text-primary h-4 w-4 shrink-0" />
-                          Invite {terms.helper_role}
-                        </span>
-                        <Badge variant="outline" className="px-1.5 py-0 text-[0.6rem]">
-                          1 seat
-                        </Badge>
-                      </div>
-                      <p className="text-muted-foreground text-[0.72rem] leading-snug">
-                        Separate login that can approve requests and manage daily streams — bound to
-                        their email.
-                      </p>
-                    </button>
+                    {canInvitations && (
+                      <button
+                        type="button"
+                        disabled={noSeatsLeft}
+                        onClick={() => {
+                          setHelperEmail("");
+                          setHelperNote("");
+                          setHelperDelivery("link");
+                          setHelperDeliveryResult(null);
+                          setHelperDialogOpen(true);
+                        }}
+                        className={cn(
+                          "border-border bg-surface/60 hover:border-primary/40 hover:bg-primary/5 flex flex-col items-start gap-1.5 rounded-xl border p-3 text-start transition-colors",
+                          noSeatsLeft && "cursor-not-allowed opacity-55",
+                        )}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                            <ShieldCheck className="text-primary h-4 w-4 shrink-0" />
+                            Invite {terms.helper_role}
+                          </span>
+                          <Badge variant="outline" className="px-1.5 py-0 text-[0.6rem]">
+                            1 seat
+                          </Badge>
+                        </div>
+                        <p className="text-muted-foreground text-[0.72rem] leading-snug">
+                          Separate login that can approve requests and manage daily streams — bound to
+                          their email.
+                        </p>
+                      </button>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={handleOpenChildProfileFlow}
-                      className="border-border bg-surface/60 hover:border-primary/40 hover:bg-primary/5 flex flex-col items-start gap-1.5 rounded-xl border p-3 text-start transition-colors"
-                    >
-                      <div className="flex w-full items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                          <Users className="text-primary h-4 w-4 shrink-0" />
-                          Add Shared Profile
-                        </span>
-                        <Badge variant="success" className="px-1.5 py-0 text-[0.6rem]">
-                          0 seats
-                        </Badge>
-                      </div>
-                      <p className="text-muted-foreground text-[0.72rem] leading-snug">
-                        Shares an existing login (0 extra seats) with its own content rating and
-                        schedule.
-                      </p>
-                    </button>
+                    {canProfiles && (
+                      <button
+                        type="button"
+                        onClick={handleOpenChildProfileFlow}
+                        className="border-border bg-surface/60 hover:border-primary/40 hover:bg-primary/5 flex flex-col items-start gap-1.5 rounded-xl border p-3 text-start transition-colors"
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                            <Users className="text-primary h-4 w-4 shrink-0" />
+                            Add Shared Profile
+                          </span>
+                          <Badge variant="success" className="px-1.5 py-0 text-[0.6rem]">
+                            0 seats
+                          </Badge>
+                        </div>
+                        <p className="text-muted-foreground text-[0.72rem] leading-snug">
+                          Shares an existing login (0 extra seats) with its own content rating and
+                          schedule.
+                        </p>
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -402,29 +410,31 @@ export function FamilySetupPanel({
                       </p>
                     </button>
 
-                    <button
-                      type="button"
-                      disabled={noSeatsLeft}
-                      onClick={onAddTemporaryGuest}
-                      className={cn(
-                        "border-border bg-surface/60 hover:border-primary/40 hover:bg-primary/5 flex flex-col items-start gap-1.5 rounded-xl border p-3 text-start transition-colors",
-                        noSeatsLeft && "cursor-not-allowed opacity-55",
-                      )}
-                    >
-                      <div className="flex w-full items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                          <QrCode className="text-primary h-4 w-4 shrink-0" />
-                          Add Temporary Guest
-                        </span>
-                        <Badge variant="outline" className="px-1.5 py-0 text-[0.6rem]">
-                          1 seat
-                        </Badge>
-                      </div>
-                      <p className="text-muted-foreground text-[0.72rem] leading-snug">
-                        Requires an end date — automatically disables or deletes when access ends
-                        (1 seat).
-                      </p>
-                    </button>
+                    {canInvitations && (
+                      <button
+                        type="button"
+                        disabled={noSeatsLeft}
+                        onClick={onAddTemporaryGuest}
+                        className={cn(
+                          "border-border bg-surface/60 hover:border-primary/40 hover:bg-primary/5 flex flex-col items-start gap-1.5 rounded-xl border p-3 text-start transition-colors",
+                          noSeatsLeft && "cursor-not-allowed opacity-55",
+                        )}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                            <QrCode className="text-primary h-4 w-4 shrink-0" />
+                            Add Temporary Guest
+                          </span>
+                          <Badge variant="outline" className="px-1.5 py-0 text-[0.6rem]">
+                            1 seat
+                          </Badge>
+                        </div>
+                        <p className="text-muted-foreground text-[0.72rem] leading-snug">
+                          Requires an end date — automatically disables or deletes when access ends
+                          (1 seat).
+                        </p>
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

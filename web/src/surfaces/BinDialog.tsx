@@ -35,6 +35,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { WizardFooter, WizardStepper, type WizardStepDef } from "@/components/ui/wizard";
 import { formatBudgetMode, formatLimit, formatQuality } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import type {
@@ -95,6 +96,7 @@ export function BinDialog({
   onRequestNewTemplate,
 }: BinDialogProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
   const isEdit = Boolean(editingBin);
 
   const wizardSteps = useMemo<ReadonlyArray<WizardStepDef>>(
@@ -960,50 +962,63 @@ export function BinDialog({
                       id="cap-subbins"
                       title={terms.subgroup_plural}
                       desc={`Create nested Access Groups clamped under this ${terms.group_singular}'s ceiling.`}
-                      checked={allowSubBins}
+                      checked={hasCap("subgroups") && allowSubBins}
+                      disabled={!hasCap("subgroups")}
+                      missingScope={!hasCap("subgroups") ? "admin:access-groups:subgroups" : undefined}
                       onCheckedChange={setAllowSubBins}
                     />
                     <CapabilityToggle
                       id="cap-collections"
                       title={terms.collection_plural}
                       desc={`Curate and mirror ${terms.collection_plural.toLowerCase()} across ${terms.group_singular} member accounts.`}
-                      checked={allowSharedCollections}
+                      checked={hasCap("collections") && allowSharedCollections}
+                      disabled={!hasCap("collections")}
+                      missingScope={!hasCap("collections") ? "admin:users:collections" : undefined}
                       onCheckedChange={setAllowSharedCollections}
                     />
                     <CapabilityToggle
                       id="cap-home"
                       title="Default Home Screen"
                       desc="Design and push recommended Home rows to members."
-                      checked={allowHomeLayout}
+                      checked={hasCap("home_sections") && allowHomeLayout}
+                      disabled={!hasCap("home_sections")}
+                      missingScope={!hasCap("home_sections") ? "admin:users:sections" : undefined}
                       onCheckedChange={setAllowHomeLayout}
                     />
                     <CapabilityToggle
                       id="cap-auto-home"
                       title="Auto-Apply Home"
                       desc={`Automatically apply the ${terms.group_singular} Home layout to new members.`}
-                      checked={allowHomeLayout && autoApplyHomeLayout}
-                      disabled={!allowHomeLayout}
+                      checked={hasCap("home_sections") && allowHomeLayout && autoApplyHomeLayout}
+                      disabled={!hasCap("home_sections") || !allowHomeLayout}
+                      missingScope={!hasCap("home_sections") ? "admin:users:sections" : undefined}
                       onCheckedChange={setAutoApplyHomeLayout}
                     />
                     <CapabilityToggle
                       id="cap-streams"
                       title="Stop Live Streams"
                       desc={`Allow ${terms.manager_role}s to message or stop active ${terms.group_singular} streams.`}
-                      checked={allowStopStreams}
+                      checked={hasCap("sessions_control") && allowStopStreams}
+                      disabled={!hasCap("sessions_control")}
+                      missingScope={!hasCap("sessions_control") ? "admin:sessions:control" : undefined}
                       onCheckedChange={setAllowStopStreams}
                     />
                     <CapabilityToggle
                       id="cap-requests"
                       title="Request Moderation"
                       desc={`Approve or decline media requests filed by ${terms.group_singular} members.`}
-                      checked={allowRequestModeration}
+                      checked={hasCap("requests_moderate") && allowRequestModeration}
+                      disabled={!hasCap("requests_moderate")}
+                      missingScope={!hasCap("requests_moderate") ? "admin:requests:moderate" : undefined}
                       onCheckedChange={setAllowRequestModeration}
                     />
                     <CapabilityToggle
                       id="cap-insights"
                       title={`${terms.insights} & Activity`}
                       desc={`View ${terms.group_singular} watch-time analytics, hourly activity, and transcode ratios.`}
-                      checked={allowInsights}
+                      checked={hasCap("monitor_read") && allowInsights}
+                      disabled={!hasCap("monitor_read")}
+                      missingScope={!hasCap("monitor_read") ? "admin:monitor:read" : undefined}
                       onCheckedChange={setAllowInsights}
                     />
                     <div className="flex flex-col gap-2">
@@ -1202,6 +1217,7 @@ function CapabilityToggle({
   desc,
   checked,
   disabled,
+  missingScope,
   onCheckedChange,
 }: {
   id: string;
@@ -1209,10 +1225,11 @@ function CapabilityToggle({
   desc: string;
   checked: boolean;
   disabled?: boolean;
+  missingScope?: string;
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <div className={cn("flex items-start gap-2.5", disabled && "opacity-55")}>
+    <div className={cn("flex items-start gap-2.5", disabled && "opacity-65")}>
       <Switch
         id={id}
         checked={checked}
@@ -1221,12 +1238,19 @@ function CapabilityToggle({
         className="mt-0.5 shrink-0"
       />
       <div className="flex flex-col gap-0.5">
-        <Label
-          htmlFor={id}
-          className={cn("text-xs font-medium", disabled ? "cursor-not-allowed" : "cursor-pointer")}
-        >
-          {title}
-        </Label>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Label
+            htmlFor={id}
+            className={cn("text-xs font-medium", disabled ? "cursor-not-allowed" : "cursor-pointer")}
+          >
+            {title}
+          </Label>
+          {missingScope && (
+            <Badge variant="warning" className="px-1.5 py-0 font-mono text-[0.6rem]">
+              Requires {missingScope} scope
+            </Badge>
+          )}
+        </div>
         <p className="text-muted-foreground text-[0.7rem] leading-snug">{desc}</p>
       </div>
     </div>

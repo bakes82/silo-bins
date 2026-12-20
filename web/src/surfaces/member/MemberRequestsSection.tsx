@@ -33,6 +33,7 @@ import {
   formatMinutes,
   formatRelativeTime,
 } from "@/lib/format";
+import { useServerCapabilities } from "@/lib/capabilities";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import type {
@@ -177,6 +178,9 @@ export function MemberRequestsSection({
   onQuickRedeemBank,
 }: MemberRequestsSectionProps) {
   const { terms } = useTerms();
+  const { hasCap } = useServerCapabilities();
+  const canMediaRequests = hasCap("requests_moderate");
+  const canTitlePass = hasCap("catalog_read") && hasCap("profiles");
   const asks = status.my_asks ?? [];
   const receipts = status.my_receipts ?? [];
   const activePasses = status.active_passes ?? [];
@@ -215,12 +219,16 @@ export function MemberRequestsSection({
     reqAbortRef.current?.abort();
     setMediaReqs(null);
     setMediaError(null);
+    if (!canMediaRequests) {
+      setMediaLoading(false);
+      return;
+    }
     void loadMediaRequests(false);
     return () => {
       reqIdRef.current += 1;
       reqAbortRef.current?.abort();
     };
-  }, [profileKey, status.profile_id, loadMediaRequests]);
+  }, [profileKey, status.profile_id, canMediaRequests, loadMediaRequests]);
 
   async function handleToggleFollow(item: MyBinRequestItem) {
     const busyKey = item.request_id || item.canonical_media_key;
@@ -253,8 +261,9 @@ export function MemberRequestsSection({
   return (
     <div className="space-y-6">
       {/* HH-05: Media Requests Progress & Watch Readiness */}
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {canMediaRequests && (
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               <Film className="text-primary h-4 w-4" />
@@ -468,7 +477,8 @@ export function MemberRequestsSection({
             </div>
           )}
         </CardContent>
-      </Card>
+        </Card>
+      )}
       {/* Active Passes */}
       {activePasses.length > 0 && (
         <Card className="border-primary/30">
@@ -580,10 +590,12 @@ export function MemberRequestsSection({
                 Ask for time
               </Button>
             )}
-            <Button type="button" size="sm" variant="outline" onClick={onAskTitlePass}>
-              <Unlock className="h-3.5 w-3.5" />
-              Ask for {terms.pass_singular}
-            </Button>
+            {canTitlePass && (
+              <Button type="button" size="sm" variant="outline" onClick={onAskTitlePass}>
+                <Unlock className="h-3.5 w-3.5" />
+                Ask for {terms.pass_singular}
+              </Button>
+            )}
             {qa.can_request_reward && timeBank?.enabled && onRequestReward && (
               <Button type="button" size="sm" variant="outline" onClick={onRequestReward}>
                 <Coins className="h-3.5 w-3.5" />

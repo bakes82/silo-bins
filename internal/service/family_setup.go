@@ -655,6 +655,9 @@ func (s *Service) CompleteHelperInvite(
 		targetUID = viewer.UserID
 	}
 
+	if err := s.requireScope(ctx, siloclient.ScopeAdminInvitations, "Helper invitations"); err != nil {
+		return CompleteHelperInviteResult{}, err
+	}
 	invs, err := cl.ListInvitations(ctx)
 	if err != nil {
 		return CompleteHelperInviteResult{}, err
@@ -674,6 +677,9 @@ func (s *Service) reconcilePendingHelperInvitesLocked(
 	scope *binScope,
 ) int {
 	if st == nil || cl == nil || scope == nil || len(scope.bin.InviteMeta) == 0 {
+		return 0
+	}
+	if !s.hasScope(ctx, siloclient.ScopeAdminInvitations) {
 		return 0
 	}
 	pendingIDs := make([]string, 0)
