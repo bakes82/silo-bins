@@ -987,7 +987,7 @@ func (s *Service) PreviewFamilyRoutine(
 		simRules = append(simRules, cr)
 	}
 
-	sessions, _, sessErr := cl.ListSessions(ctx)
+	sessions, _, sessErr := s.listSessionsByScope(ctx, cl)
 	sessionsOK := sessErr == nil
 	var liveSec map[string]float64
 	if sessionsOK {

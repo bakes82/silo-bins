@@ -595,6 +595,17 @@ func (s *Service) hasSessionsSummaryScope(ctx context.Context) bool {
 	return s.hasScope(ctx, siloclient.ScopeAdminMonitorRead) || s.hasScope(ctx, siloclient.ScopeAdminSessionsSummaryRead)
 }
 
+func (s *Service) listSessionsByScope(ctx context.Context, cl *siloclient.Client) ([]siloclient.PlaybackSession, bool, error) {
+	if s.hasScope(ctx, siloclient.ScopeAdminMonitorRead) {
+		return cl.ListSessions(ctx)
+	}
+	if s.hasScope(ctx, siloclient.ScopeAdminSessionsSummaryRead) {
+		sessions, err := cl.ListSessionsSummary(ctx)
+		return sessions, false, err
+	}
+	return nil, false, errForbidden("Session telemetry requires admin:monitor:read or admin:sessions:summary:read.")
+}
+
 // GetOwnerServerCapabilities returns the cached (or lazily probed) Silo API key
 // capabilities for Server Administrators (GET /api/owner/scopes).
 func (s *Service) GetOwnerServerCapabilities(ctx context.Context, viewer Viewer) (ServerCapabilities, error) {
@@ -616,7 +627,9 @@ func (s *Service) RefreshServerCapabilities(ctx context.Context, viewer Viewer) 
 	if !s.Configured() {
 		return ServerCapabilities{}, errBadRequest("Bins is not configured yet.")
 	}
-	return s.getServerCapabilities(ctx, true), nil
+	caps := s.getServerCapabilities(ctx, true)
+	s.invalidateReadCache()
+	return caps, nil
 }
 
 // CheckConfiguration verifies connectivity and probes Silo API key scopes,

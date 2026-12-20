@@ -221,7 +221,7 @@ func (s *Service) evaluatePlaybackHelpForViewer(
 	}
 
 	now := s.now().UTC()
-	sessions, _, sessErr := cl.ListSessions(ctx)
+	sessions, _, sessErr := s.listSessionsByScope(ctx, cl)
 	sessionsOK := sessErr == nil
 
 	activeStreams := 0

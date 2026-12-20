@@ -830,7 +830,7 @@ func (s *Service) ExecuteHouseholdQuickAction(
 	for i := len(scope.bin.RecentQuickOps) - 1; i >= 0; i-- {
 		rec := scope.bin.RecentQuickOps[i]
 		if rec.OperationID == opID && !rec.CreatedAt.Before(opCutoff) {
-			sessions, _, sessErr := cl.ListSessions(ctx)
+			sessions, _, sessErr := s.listSessionsByScope(ctx, cl)
 			card := buildCard(scope.bin, sessions, sessErr == nil)
 			return HouseholdQuickActionResult{
 				Person:             card,
@@ -961,7 +961,7 @@ func (s *Service) ExecuteHouseholdQuickAction(
 
 	// Fetch live sessions once to evaluate post-action policy caveat and apply
 	// any live stream termination/toast cleanly.
-	sessions, _, sessErr := cl.ListSessions(ctx)
+	sessions, _, sessErr := s.listSessionsByScope(ctx, cl)
 	sessionsOK := sessErr == nil
 
 	// Preview post-mutation card in memory so Caveat is accurate and stored in
@@ -1037,41 +1037,45 @@ func (s *Service) ExecuteHouseholdQuickAction(
 	if sessionsOK && (viewer.Admin || updatedBin.AllowStopStreams) {
 		switch action {
 		case "pause":
-			reason := fmt.Sprintf("Playback paused for %s", displayName)
-			if minutes > 0 {
-				reason = fmt.Sprintf("Playback paused for %s until %s", displayName, formatTransitionLabel(pauseUntil, now, loc))
-			}
-			if note != "" {
-				reason += " (" + note + ")"
-			}
-			for _, sess := range sessions {
-				if sess.SessionID == "" || sess.NumericUserID() != member.NumericID() {
-					continue
+			if s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) {
+				reason := fmt.Sprintf("Playback paused for %s", displayName)
+				if minutes > 0 {
+					reason = fmt.Sprintf("Playback paused for %s until %s", displayName, formatTransitionLabel(pauseUntil, now, loc))
 				}
-				if pid != "" && strings.TrimSpace(sess.ProfileID) != pid {
-					continue
+				if note != "" {
+					reason += " (" + note + ")"
 				}
-				_ = cl.TerminateSession(ctx, sess.SessionID, reason, viewer.UserID)
+				for _, sess := range sessions {
+					if sess.SessionID == "" || sess.NumericUserID() != member.NumericID() {
+						continue
+					}
+					if pid != "" && strings.TrimSpace(sess.ProfileID) != pid {
+						continue
+					}
+					_ = cl.TerminateSession(ctx, sess.SessionID, reason, viewer.UserID)
+				}
 			}
 		case "add_time":
 			s.clearPersonSessionWarnings(member.NumericID(), pid, sessions)
-			var toastMsg string
-			if minutes > 0 {
-				toastMsg = fmt.Sprintf("+%s added for %s!", formatDurationHM(minutes), displayName)
-			} else {
-				toastMsg = fmt.Sprintf("Watch time adjusted by %s for %s.", formatDurationHM(-minutes), displayName)
-			}
-			if note != "" {
-				toastMsg += " (" + note + ")"
-			}
-			for _, sess := range sessions {
-				if sess.SessionID == "" || sess.NumericUserID() != member.NumericID() {
-					continue
+			if s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) {
+				var toastMsg string
+				if minutes > 0 {
+					toastMsg = fmt.Sprintf("+%s added for %s!", formatDurationHM(minutes), displayName)
+				} else {
+					toastMsg = fmt.Sprintf("Watch time adjusted by %s for %s.", formatDurationHM(-minutes), displayName)
 				}
-				if pid != "" && strings.TrimSpace(sess.ProfileID) != pid {
-					continue
+				if note != "" {
+					toastMsg += " (" + note + ")"
 				}
-				_ = cl.MessageSession(ctx, sess.SessionID, toastMsg, viewer.UserID)
+				for _, sess := range sessions {
+					if sess.SessionID == "" || sess.NumericUserID() != member.NumericID() {
+						continue
+					}
+					if pid != "" && strings.TrimSpace(sess.ProfileID) != pid {
+						continue
+					}
+					_ = cl.MessageSession(ctx, sess.SessionID, toastMsg, viewer.UserID)
+				}
 			}
 		}
 	}

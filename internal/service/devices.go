@@ -767,7 +767,7 @@ func (s *Service) ListBinDevices(ctx context.Context, binID string, viewer Viewe
 	if err != nil {
 		return BinDevicesView{}, err
 	}
-	if sessions, _, sErr := cl.ListSessions(ctx); sErr == nil {
+	if sessions, _, sErr := s.listSessionsByScope(ctx, cl); sErr == nil {
 		unlock := s.lockBin(binID)
 		s.observeBinDevicesLocked(ctx, st, cl, scope, sessions)
 		unlock()

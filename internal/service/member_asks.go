@@ -549,7 +549,7 @@ func (s *Service) CreateMyBinAsk(ctx context.Context, viewer Viewer, in MemberAs
 		localScope.bin = freshBin
 		actingViewer := viewer
 		actingViewer.ProfileID = actingProf.ID
-		sessions, _, sessErr := cl.ListSessions(ctx)
+		sessions, _, sessErr := s.listSessionsByScope(ctx, cl)
 		_, appliedEvals := s.buildMemberTimeStatuses(ctx, st, cl, &localScope, actingViewer, gid, sessions, sessErr == nil)
 		var subGroupPtr *siloclient.AccessGroup
 		if gid > 0 && gid != localScope.parent.NumericID() {

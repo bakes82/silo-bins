@@ -652,17 +652,19 @@ func (s *Service) RedeemMyBinTimeBank(ctx context.Context, viewer Viewer, in Tim
 			updatedBin = uBin
 			appliedDelta = delta
 
-			if sessions, _, sessErr := cl.ListSessions(ctx); sessErr == nil {
+			if sessions, _, sessErr := s.listSessionsByScope(ctx, cl); sessErr == nil {
 				s.clearPersonSessionWarnings(viewer.UserID, actingProfileID, sessions)
-				msg := fmt.Sprintf("Redeemed +%s from your %s!", formatDurationHM(appliedDelta), s.currentTerms().TimeBank)
-				for _, sess := range sessions {
-					if sess.SessionID == "" || sess.NumericUserID() != viewer.UserID {
-						continue
+				if s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) {
+					msg := fmt.Sprintf("Redeemed +%s from your %s!", formatDurationHM(appliedDelta), s.currentTerms().TimeBank)
+					for _, sess := range sessions {
+						if sess.SessionID == "" || sess.NumericUserID() != viewer.UserID {
+							continue
+						}
+						if actingProfileID != "" && strings.TrimSpace(sess.ProfileID) != actingProfileID {
+							continue
+						}
+						_ = cl.MessageSession(ctx, sess.SessionID, msg, viewer.UserID)
 					}
-					if actingProfileID != "" && strings.TrimSpace(sess.ProfileID) != actingProfileID {
-						continue
-					}
-					_ = cl.MessageSession(ctx, sess.SessionID, msg, viewer.UserID)
 				}
 			}
 
@@ -788,19 +790,21 @@ func (s *Service) RedeemMyBinTimeBank(ctx context.Context, viewer Viewer, in Tim
 		s.clearRuleWarnings(updatedRule.ID)
 
 		// Best-effort on-screen heads-up to member's active sessions matching the rule.
-		if scope, sErr := buildBinScopeFromSnapshot(updatedBin, groups, users); sErr == nil {
-			if sessions, _, sessErr := cl.ListSessions(ctx); sessErr == nil {
-				msg := fmt.Sprintf("Redeemed +%s from your %s!", formatDurationHM(appliedDelta), s.currentTerms().TimeBank)
-				for _, sess := range sessions {
-					if sess.SessionID == "" || sess.NumericUserID() != viewer.UserID {
-						continue
-					}
-					if updatedRule.EnforcementMode == "transcode_only" && !sess.IsTranscoding() {
-						continue
-					}
-					if ruleMatchesTarget(updatedRule, scope, sess.NumericUserID(), sess.ProfileID) &&
-						timeRuleMatchesDevice(updatedBin, updatedRule, sess.NumericUserID(), sess.DeviceID, sess.ClientName, sess.DevicePlatform) {
-						_ = cl.MessageSession(ctx, sess.SessionID, msg, viewer.UserID)
+		if s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) {
+			if scope, sErr := buildBinScopeFromSnapshot(updatedBin, groups, users); sErr == nil {
+				if sessions, _, sessErr := s.listSessionsByScope(ctx, cl); sessErr == nil {
+					msg := fmt.Sprintf("Redeemed +%s from your %s!", formatDurationHM(appliedDelta), s.currentTerms().TimeBank)
+					for _, sess := range sessions {
+						if sess.SessionID == "" || sess.NumericUserID() != viewer.UserID {
+							continue
+						}
+						if updatedRule.EnforcementMode == "transcode_only" && !sess.IsTranscoding() {
+							continue
+						}
+						if ruleMatchesTarget(updatedRule, scope, sess.NumericUserID(), sess.ProfileID) &&
+							timeRuleMatchesDevice(updatedBin, updatedRule, sess.NumericUserID(), sess.DeviceID, sess.ClientName, sess.DevicePlatform) {
+							_ = cl.MessageSession(ctx, sess.SessionID, msg, viewer.UserID)
+						}
 					}
 				}
 			}
@@ -954,7 +958,7 @@ func (s *Service) processScreenTimeBankRolloversLocked(
 	// F17: Require live session visibility before finalizing rollover so sessions
 	// still playing across midnight are never ignored when computing unused time.
 	if !sessionsOK {
-		ls, _, sErr := cl.ListSessions(ctx)
+		ls, _, sErr := s.listSessionsByScope(ctx, cl)
 		if sErr != nil {
 			return
 		}

@@ -183,7 +183,7 @@ func (s *Service) GetMyBinStatus(ctx context.Context, viewer Viewer) (MyBinStatu
 	var sessions []siloclient.PlaybackSession
 	var sessErr error
 	if s.hasSessionsSummaryScope(ctx) {
-		sessions, _, sessErr = cl.ListSessions(ctx)
+		sessions, _, sessErr = s.listSessionsByScope(ctx, cl)
 	} else {
 		sessErr = errors.New("sessions summary scope not granted")
 	}
@@ -366,7 +366,7 @@ func (s *Service) GetMyBinLibrary(ctx context.Context, viewer Viewer) (MyBinLibr
 	var sessions []siloclient.PlaybackSession
 	var sessErr error
 	if s.hasSessionsSummaryScope(ctx) {
-		sessions, _, sessErr = cl.ListSessions(ctx)
+		sessions, _, sessErr = s.listSessionsByScope(ctx, cl)
 	} else {
 		sessErr = errors.New("sessions summary scope not granted")
 	}

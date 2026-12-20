@@ -1116,7 +1116,7 @@ func (s *Service) GetOwnerOverview(ctx context.Context, viewer Viewer) (OwnerOve
 
 	var sessions []siloclient.PlaybackSession
 	if s.hasSessionsSummaryScope(ctx) {
-		sessions, _, _ = cl.ListSessions(ctx)
+		sessions, _, _ = s.listSessionsByScope(ctx, cl)
 	}
 	upgradeRadar := buildOwnerUpgradeRadar(bins, groupByID, childrenByParent, nonAdminMembers, sessions, s.now().UTC())
 	var demandRadar []CrossBinDemandItem
@@ -2146,7 +2146,7 @@ type siloSnapshot struct {
 	requestsOK bool
 }
 
-func fetchSiloSnapshot(ctx context.Context, cl *siloclient.Client, needSessions, needRequests bool) (*siloSnapshot, error) {
+func (s *Service) fetchSiloSnapshot(ctx context.Context, cl *siloclient.Client, needSessions, needRequests bool) (*siloSnapshot, error) {
 	groups, err := cl.ListAccessGroups(ctx)
 	if err != nil {
 		return nil, err
@@ -2160,7 +2160,7 @@ func fetchSiloSnapshot(ctx context.Context, cl *siloclient.Client, needSessions,
 		users:  users,
 	}
 	if needSessions {
-		if sessions, _, sErr := cl.ListSessions(ctx); sErr == nil {
+		if sessions, _, sErr := s.listSessionsByScope(ctx, cl); sErr == nil {
 			snap.sessions = sessions
 			snap.sessionsOK = true
 		}
@@ -2622,7 +2622,7 @@ func (s *Service) StopBinSession(ctx context.Context, binID, sessionID, reason s
 		return err
 	}
 	defer s.invalidateReadCache()
-	sessions, _, err := cl.ListSessions(ctx)
+	sessions, _, err := s.listSessionsByScope(ctx, cl)
 	if err != nil {
 		return err
 	}
@@ -2687,7 +2687,7 @@ func (s *Service) MessageBinSession(ctx context.Context, binID, sessionID, text 
 	if text == "" {
 		return errBadRequest("Message text is required.")
 	}
-	sessions, _, err := cl.ListSessions(ctx)
+	sessions, _, err := s.listSessionsByScope(ctx, cl)
 	if err != nil {
 		return err
 	}
@@ -3034,15 +3034,16 @@ func (m MemberUpdateInput) hasField(name string) bool {
 }
 
 type committedSeatSnapshot struct {
-	members         int
-	pendingInvites  int
-	enabledCodeUses int
-	binInvitations  []siloclient.Invitation
-	allCodes        []siloclient.InviteCode
-	binActiveCodes  []siloclient.InviteCode
+	members                int
+	pendingInvites         int
+	enabledCodeUses        int
+	invitationsUnavailable bool
+	binInvitations         []siloclient.Invitation
+	allCodes               []siloclient.InviteCode
+	binActiveCodes         []siloclient.InviteCode
 }
 
-func getBinCommittedSeatSnapshot(
+func (s *Service) getBinCommittedSeatSnapshot(
 	ctx context.Context,
 	cl *siloclient.Client,
 	scope *binScope,
@@ -3050,6 +3051,10 @@ func getBinCommittedSeatSnapshot(
 ) (committedSeatSnapshot, error) {
 	snap := committedSeatSnapshot{
 		members: len(scope.members),
+	}
+	if !s.hasScope(ctx, siloclient.ScopeAdminInvitations) {
+		snap.invitationsUnavailable = true
+		return snap, nil
 	}
 	invs, err := cl.ListInvitations(ctx)
 	if err != nil {
@@ -3258,7 +3263,7 @@ func (s *Service) checkStrictSeatsWithCtx(
 	if scope.bin.BudgetMode != store.BudgetModeStrictSeats {
 		return nil
 	}
-	snap, err := getBinCommittedSeatSnapshot(ctx, cl, scope, "")
+	snap, err := s.getBinCommittedSeatSnapshot(ctx, cl, scope, "")
 	if err != nil {
 		return err
 	}
@@ -3310,7 +3315,7 @@ func (s *Service) checkSubBinStrictSeats(
 	if scope.bin.BudgetMode != store.BudgetModeStrictSeats {
 		return nil
 	}
-	snap, err := getBinCommittedSeatSnapshot(ctx, cl, scope, "")
+	snap, err := s.getBinCommittedSeatSnapshot(ctx, cl, scope, "")
 	if err != nil {
 		return err
 	}
@@ -3407,7 +3412,7 @@ func (s *Service) createMemberWithScope(ctx context.Context, st *store.Store, cl
 	binID := scope.bin.ID
 	var seatSnap *committedSeatSnapshot
 	if scope.bin.MaxAccounts > 0 || scope.bin.BudgetMode == store.BudgetModeStrictSeats {
-		snap, err := getBinCommittedSeatSnapshot(ctx, cl, scope, "")
+		snap, err := s.getBinCommittedSeatSnapshot(ctx, cl, scope, "")
 		if err != nil {
 			return siloclient.AdminUser{}, err
 		}
@@ -3415,6 +3420,9 @@ func (s *Service) createMemberWithScope(ctx context.Context, st *store.Store, cl
 		// F10: Enforce committed seats (existing members + pending invites + active invite code uses)
 		// across BOTH direct member creation and guest pass creation.
 		if scope.bin.MaxAccounts > 0 && snap.members+snap.pendingInvites+snap.enabledCodeUses >= scope.bin.MaxAccounts {
+			if snap.invitationsUnavailable {
+				return siloclient.AdminUser{}, errBadRequest(fmt.Sprintf("Bin account limit reached (%d/%d members).", snap.members, scope.bin.MaxAccounts))
+			}
 			return siloclient.AdminUser{}, errBadRequest(fmt.Sprintf("Bin account limit reached (%d members + %d pending invites + %d invite code uses >= %d max).", snap.members, snap.pendingInvites, snap.enabledCodeUses, scope.bin.MaxAccounts))
 		}
 	}
@@ -3546,12 +3554,12 @@ func (s *Service) createMemberWithScope(ctx context.Context, st *store.Store, cl
 	})
 
 	// Best-effort sync of shared collections & auto-applied home layout for ONLY the new member.
-	if scope.bin.AllowSharedCollections {
+	if scope.bin.AllowSharedCollections && s.hasScope(ctx, siloclient.ScopeAdminUsersCollections) {
 		for _, col := range st.ListCollections(binID) {
 			_, _ = s.syncCollectionMembersWithScope(ctx, st, cl, scope, col.ID, []siloclient.AdminUser{created}, viewer.UserID)
 		}
 	}
-	if scope.bin.AllowHomeLayout {
+	if scope.bin.AllowHomeLayout && s.hasScope(ctx, siloclient.ScopeAdminUsersSections) {
 		if profs, err := cl.ListUserProfiles(ctx, newID); err == nil && len(profs) > 0 {
 			cols := st.ListCollections(binID)
 			colByID := make(map[string]store.SharedCollection, len(cols))
@@ -4579,6 +4587,9 @@ func (s *Service) ListSourceCollections(ctx context.Context, binID string, viewe
 	if err != nil {
 		return nil, err
 	}
+	if !s.hasScope(ctx, siloclient.ScopeAdminUsersCollections) {
+		return []SourceCollectionItem{}, nil
+	}
 
 	ownerIDs := make([]int, 0, 1+len(scope.bin.ManagerUserIDs))
 	seenOwners := make(map[int]bool)
@@ -5040,6 +5051,9 @@ func (s *Service) syncCollectionMembersWithOptions(
 	actorUserID int,
 	opts collectionSyncOptions,
 ) (store.SharedCollection, error) {
+	if err := s.requireScope(ctx, siloclient.ScopeAdminUsersCollections, "Shared collections"); err != nil {
+		return store.SharedCollection{}, err
+	}
 	col, err := st.GetCollection(scope.bin.ID, colID)
 	if errors.Is(err, store.ErrCollectionNotFound) {
 		return store.SharedCollection{}, errNotFound("Shared collection not found.")
@@ -6597,7 +6611,7 @@ func (s *Service) applyHomeRowsToProfile(
 			} else if collectionTargetsProfile(col, m, prof) {
 				mirrorKey := fmt.Sprintf("%d:%s", uid, prof.ID)
 				mirror := col.Mirrors[mirrorKey]
-				if mirror.CollectionID == "" {
+				if mirror.CollectionID == "" && s.hasScope(ctx, siloclient.ScopeAdminUsersCollections) {
 					if synced, err := s.syncCollectionMembersWithScope(ctx, st, cl, scope, col.ID, []siloclient.AdminUser{m}, actorUserID); err == nil {
 						col = synced
 						colByID[col.ID] = synced
@@ -6826,13 +6840,13 @@ type BinInviteCreateInput struct {
 // binCommittedAccountSeats returns the total committed seats for a Bin across
 // active members, pending invitations, and remaining uses on enabled invite codes.
 // Fails closed if listing invitations or invite codes fails.
-func binCommittedAccountSeats(
+func (s *Service) binCommittedAccountSeats(
 	ctx context.Context,
 	cl *siloclient.Client,
 	scope *binScope,
 	excludeCodeID string,
 ) (members, pendingInvites, enabledCodeUses int, codes []siloclient.InviteCode, err error) {
-	snap, err := getBinCommittedSeatSnapshot(ctx, cl, scope, excludeCodeID)
+	snap, err := s.getBinCommittedSeatSnapshot(ctx, cl, scope, excludeCodeID)
 	if err != nil {
 		return 0, 0, 0, nil, err
 	}
@@ -6874,7 +6888,7 @@ func (s *Service) CreateBinInvite(ctx context.Context, binID string, viewer View
 		return siloclient.InvitationDelivery{}, errBadRequest("intended_role must be member or helper.")
 	}
 	if scope.bin.MaxAccounts > 0 || scope.bin.BudgetMode == store.BudgetModeStrictSeats {
-		snap, err := getBinCommittedSeatSnapshot(ctx, cl, scope, "")
+		snap, err := s.getBinCommittedSeatSnapshot(ctx, cl, scope, "")
 		if err != nil {
 			return siloclient.InvitationDelivery{}, err
 		}
@@ -7068,7 +7082,7 @@ func (s *Service) CreateBinInviteCode(ctx context.Context, binID string, viewer 
 		return siloclient.InviteCode{}, err
 	}
 	if scope.bin.MaxAccounts > 0 || scope.bin.BudgetMode == store.BudgetModeStrictSeats {
-		snap, err := getBinCommittedSeatSnapshot(ctx, cl, scope, "")
+		snap, err := s.getBinCommittedSeatSnapshot(ctx, cl, scope, "")
 		if err != nil {
 			return siloclient.InviteCode{}, err
 		}
@@ -7133,7 +7147,7 @@ func (s *Service) TopUpBinInviteCode(ctx context.Context, binID, codeID string, 
 		return siloclient.InviteCode{}, errBadRequest("additional_uses must be positive.")
 	}
 	if scope.bin.MaxAccounts > 0 || scope.bin.BudgetMode == store.BudgetModeStrictSeats {
-		snap, err := getBinCommittedSeatSnapshot(ctx, cl, scope, codeID)
+		snap, err := s.getBinCommittedSeatSnapshot(ctx, cl, scope, codeID)
 		if err != nil {
 			return siloclient.InviteCode{}, err
 		}
@@ -7206,7 +7220,7 @@ func (s *Service) UpdateBinInviteCode(ctx context.Context, binID, codeID string,
 	var codes []siloclient.InviteCode
 	var seatSnap *committedSeatSnapshot
 	if scope.bin.MaxAccounts > 0 || scope.bin.BudgetMode == store.BudgetModeStrictSeats {
-		snap, sErr := getBinCommittedSeatSnapshot(ctx, cl, scope, codeID)
+		snap, sErr := s.getBinCommittedSeatSnapshot(ctx, cl, scope, codeID)
 		if sErr != nil {
 			return siloclient.InviteCode{}, sErr
 		}
@@ -7873,7 +7887,7 @@ func (s *Service) GetMemberHub(ctx context.Context, viewer Viewer) (MemberHubVie
 	var sessions []siloclient.PlaybackSession
 	var sessErr error
 	if s.hasSessionsSummaryScope(ctx) {
-		sessions, _, sessErr = cl.ListSessions(ctx)
+		sessions, _, sessErr = s.listSessionsByScope(ctx, cl)
 	} else {
 		sessErr = errors.New("sessions summary scope not granted")
 	}
@@ -8271,7 +8285,7 @@ func (s *Service) ReconcileAll(ctx context.Context) (ReconcileSummary, error) {
 	canMonitor := s.hasScope(ctx, siloclient.ScopeAdminMonitorRead)
 	canInvites := s.hasScope(ctx, siloclient.ScopeAdminInvitations)
 
-	snap, snapErr := fetchSiloSnapshot(ctx, cl, canSessions, canRequests)
+	snap, snapErr := s.fetchSiloSnapshot(ctx, cl, canSessions, canRequests)
 	if snapErr != nil {
 		snap = nil
 	}
@@ -8282,7 +8296,7 @@ func (s *Service) ReconcileAll(ctx context.Context) (ReconcileSummary, error) {
 		if snap != nil && snap.sessionsOK {
 			snapSessions = snap.sessions
 			snapSessionsOK = true
-		} else if ls, _, lsErr := cl.ListSessions(ctx); lsErr == nil {
+		} else if ls, _, lsErr := s.listSessionsByScope(ctx, cl); lsErr == nil {
 			snapSessions = ls
 			snapSessionsOK = true
 		}

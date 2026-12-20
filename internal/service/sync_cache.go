@@ -223,7 +223,7 @@ func (s *Service) cachedListSessions(ctx context.Context, cl *siloclient.Client)
 func (s *Service) cachedListSessionsWithHit(ctx context.Context, cl *siloclient.Client) ([]siloclient.PlaybackSession, bool, bool, error) {
 	rc := s.getReadCache()
 	snap, hit, err := rc.sessions.getWithHit(ctx, s.now().UTC(), readCacheSessionsTTL, func(fctx context.Context) (cachedSessionsSnapshot, error) {
-		sess, full, err := cl.ListSessions(fctx)
+		sess, full, err := s.listSessionsByScope(fctx, cl)
 		if err != nil {
 			return cachedSessionsSnapshot{}, err
 		}

@@ -215,7 +215,7 @@ func (s *Service) GetMyBinDevices(ctx context.Context, viewer Viewer, limit, off
 	// 1. Active Playback strictly scoped to viewer.UserID (+ viewer.ProfileID if secondary).
 	activePlayback := make([]MemberActivePlaybackItem, 0)
 	if s.hasSessionsSummaryScope(ctx) {
-		if sessions, _, sessErr := cl.ListSessions(ctx); sessErr == nil {
+		if sessions, _, sessErr := s.listSessionsByScope(ctx, cl); sessErr == nil {
 			for _, sess := range sessions {
 				if sess.NumericUserID() != viewer.UserID {
 					continue
@@ -397,7 +397,7 @@ func (s *Service) StopMyPlaybackSession(ctx context.Context, viewer Viewer, sess
 	}
 	_, isPrimaryProfile, scopedProfileID := s.resolveMemberHubActingProfile(ctx, cl, viewer)
 
-	sessions, _, err := cl.ListSessions(ctx)
+	sessions, _, err := s.listSessionsByScope(ctx, cl)
 	if err != nil {
 		return MemberStopPlaybackResult{}, err
 	}

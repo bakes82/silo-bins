@@ -690,7 +690,10 @@ func (s *Service) newHistoryLoader(ctx context.Context, cl *siloclient.Client) *
 
 func (hl *historyLoader) fetchSingle(ctx context.Context, uid int, pid string, weekStart time.Time) historyFetchResult {
 	if hl.disabled {
-		return historyFetchResult{}
+		return historyFetchResult{
+			degraded: true,
+			err:      errForbidden("Playback history requires the Silo API key scope admin:monitor:read."),
+		}
 	}
 	key := historyQueryKey{
 		userID:    uid,
@@ -738,6 +741,12 @@ func (hl *historyLoader) fetchSingle(ctx context.Context, uid int, pid string, w
 }
 
 func (hl *historyLoader) fetch(ctx context.Context, rule store.TimeRule, scope *binScope, weekStart time.Time) historyFetchResult {
+	if hl.disabled {
+		return historyFetchResult{
+			degraded: true,
+			err:      errForbidden("Playback history requires the Silo API key scope admin:monitor:read."),
+		}
+	}
 	switch rule.ScopeKind {
 	case "user":
 		return hl.fetchSingle(ctx, rule.TargetUserID, "", weekStart)
@@ -1508,7 +1517,7 @@ func (s *Service) RunWatchdogTickWithResult(ctx context.Context) WatchdogTickRes
 	// defer ListRequests to Stage 3 (non-critical) so slow request endpoints
 	// cannot delay timed-pass expiry or time-control enforcement.
 	snapCtx, snapCancel := splitStageBudget(ctx, 0.25, 5*time.Second)
-	snap, snapErr := fetchSiloSnapshot(snapCtx, cl, canSessions, false)
+	snap, snapErr := s.fetchSiloSnapshot(snapCtx, cl, canSessions, false)
 	snapCancel()
 	s.recordUpstreamHealth(s.now(), snapErr)
 	if snapErr != nil {
@@ -1668,7 +1677,7 @@ func (s *Service) observeBinDevicesAndBankRolloversWithSnapshot(
 		if err != nil {
 			return 0, nil, ctx.Err() != nil
 		}
-		if sess, _, sErr := cl.ListSessions(ctx); sErr == nil {
+		if sess, _, sErr := s.listSessionsByScope(ctx, cl); sErr == nil {
 			sessions = sess
 			sessionsOK = true
 		}
@@ -1794,7 +1803,7 @@ func (s *Service) enforceTimeControlsWithOptions(
 		sessions = snap.sessions
 	} else {
 		var err error
-		sessions, _, err = cl.ListSessions(ctx)
+		sessions, _, err = s.listSessionsByScope(ctx, cl)
 		if err != nil {
 			return EnforcementResult{}, nil, ctx.Err() != nil, err
 		}
@@ -1931,8 +1940,11 @@ func (s *Service) enforceTimeControlsWithOptions(
 }
 
 func (s *Service) enforceBinScope(ctx context.Context, st *store.Store, cl *siloclient.Client, scope *binScope) (EnforcementResult, error) {
+	if !s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) || !s.hasSessionsSummaryScope(ctx) {
+		return EnforcementResult{}, nil
+	}
 	now := s.now()
-	sessions, _, err := cl.ListSessions(ctx)
+	sessions, _, err := s.listSessionsByScope(ctx, cl)
 	if err != nil {
 		return EnforcementResult{}, err
 	}
@@ -2665,7 +2677,7 @@ func (s *Service) GetBinTimeControls(ctx context.Context, binID string, viewer V
 	}
 
 	now := s.now()
-	sessions, _, sessErr := cl.ListSessions(ctx)
+	sessions, _, sessErr := s.listSessionsByScope(ctx, cl)
 	var liveSec map[string]float64
 	if sessErr == nil {
 		liveSec = s.observeLiveSessions(sessions, now)
@@ -2728,7 +2740,7 @@ func (s *Service) GetBinTimeControls(ctx context.Context, binID string, viewer V
 
 func (s *Service) buildSingleRuleStatus(ctx context.Context, cl *siloclient.Client, scope *binScope, rule store.TimeRule) TimeRuleStatus {
 	now := s.now()
-	sessions, _, sessErr := cl.ListSessions(ctx)
+	sessions, _, sessErr := s.listSessionsByScope(ctx, cl)
 	var liveSec map[string]float64
 	if sessErr == nil {
 		liveSec = s.observeLiveSessions(sessions, now)
@@ -3031,9 +3043,9 @@ func (s *Service) AdjustTimeRuleBudgetWithNote(ctx context.Context, binID, ruleI
 	}
 
 	// Notify any active matching sessions immediately using the actual applied delta
-	// only when Live Stream Controls are enabled for this Bin.
-	if scope.bin.AllowStopStreams && (reset || appliedDelta != 0) {
-		if sessions, _, err := cl.ListSessions(ctx); err == nil {
+	// only when Live Stream Controls are enabled for this Bin and sessions:control is granted.
+	if scope.bin.AllowStopStreams && s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) && (reset || appliedDelta != 0) {
+		if sessions, _, err := s.listSessionsByScope(ctx, cl); err == nil {
 			var msg string
 			switch {
 			case reset:
@@ -3062,7 +3074,7 @@ func (s *Service) AdjustTimeRuleBudgetWithNote(ctx context.Context, binID, ruleI
 	}
 
 	// If time was removed or reset, re-enforce immediately in case a viewer is now over budget.
-	if scope.bin.AllowStopStreams && (reset || appliedDelta < 0) {
+	if scope.bin.AllowStopStreams && s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) && (reset || appliedDelta < 0) {
 		_, _ = s.enforceBinScope(ctx, st, cl, scope)
 	}
 
@@ -3264,7 +3276,7 @@ func (s *Service) GetTimeRuleLog(ctx context.Context, binID, ruleID string, view
 	daysSinceMonday := (int(localNow.Weekday()) + 6) % 7
 	weekStart := todayStart.AddDate(0, 0, -daysSinceMonday)
 
-	sessions, _, sessErr := cl.ListSessions(ctx)
+	sessions, _, sessErr := s.listSessionsByScope(ctx, cl)
 	var liveSec map[string]float64
 	if sessErr == nil {
 		liveSec = s.observeLiveSessions(sessions, now)

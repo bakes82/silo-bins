@@ -282,7 +282,7 @@ func (s *Service) buildBinSetupChecklistView(
 	}
 
 	// Honest live seat summary
-	seatSnap, seatErr := getBinCommittedSeatSnapshot(ctx, cl, scope, "")
+	seatSnap, seatErr := s.getBinCommittedSeatSnapshot(ctx, cl, scope, "")
 	usedAccounts := len(scope.members)
 	pendingInvites := 0
 	enabledCodeUses := 0

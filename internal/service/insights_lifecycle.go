@@ -762,7 +762,7 @@ func formatEpisodeLabel(seasonNum, episodeNum *int, mediaTitle string) string {
 	return mt
 }
 
-func collectBinInsightEvents(
+func (s *Service) collectBinInsightEvents(
 	ctx context.Context,
 	cl *siloclient.Client,
 	scope *binScope,
@@ -821,7 +821,7 @@ func collectBinInsightEvents(
 		}
 	}
 
-	liveSessions, _, sessErr := cl.ListSessions(ctx)
+	liveSessions, _, sessErr := s.listSessionsByScope(ctx, cl)
 	if sessErr != nil && siloclient.IsPaginationIncomplete(sessErr) {
 		incomplete = true
 		if incompleteReason == "" {
@@ -973,7 +973,7 @@ func (s *Service) buildBinInsightsWithScope(ctx context.Context, st *store.Store
 	now := s.now().UTC()
 	normalizedRange, rangeLabel, since := parseInsightsRange(rangeParam, now)
 
-	events, incomplete, incompleteReason, err := collectBinInsightEvents(ctx, cl, scope, 0, since, now)
+	events, incomplete, incompleteReason, err := s.collectBinInsightEvents(ctx, cl, scope, 0, since, now)
 	if err != nil {
 		return BinInsightsView{}, err
 	}
@@ -2888,7 +2888,7 @@ func (s *Service) GetBinActivity(ctx context.Context, binID string, q BinActivit
 		}, nil
 	}
 
-	events, incomplete, incompleteReason, err := collectBinInsightEvents(ctx, cl, scope, q.UserID, since, now)
+	events, incomplete, incompleteReason, err := s.collectBinInsightEvents(ctx, cl, scope, q.UserID, since, now)
 	if err != nil {
 		return BinActivityView{}, err
 	}
@@ -3658,7 +3658,7 @@ func (s *Service) recordPoolContentionAndAlertsWithSnapshot(ctx context.Context,
 		if err != nil {
 			return
 		}
-		sessions, _, err = cl.ListSessions(ctx)
+		sessions, _, err = s.listSessionsByScope(ctx, cl)
 		if err != nil {
 			return
 		}
@@ -4448,7 +4448,7 @@ func (s *Service) sweepDetachedLifecyclesWithSnapshot(
 		}
 		if !sessionsFetched {
 			sessionsFetched = true
-			if ls, _, err := cl.ListSessions(ctx); err == nil {
+			if ls, _, err := s.listSessionsByScope(ctx, cl); err == nil {
 				liveSessions = ls
 			}
 		}
@@ -4706,9 +4706,12 @@ func (s *Service) sweepBinWithScope(
 	liveSessions := cachedSessions
 	teardownMemberSessions := func(uid int, reason string) {
 		_, _ = cl.RevokeAllUserLoginSessions(ctx, uid, actorUserID)
+		if !s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) || !s.hasSessionsSummaryScope(ctx) {
+			return
+		}
 		if !sessionsFetched {
 			sessionsFetched = true
-			if ls, _, err := cl.ListSessions(ctx); err == nil {
+			if ls, _, err := s.listSessionsByScope(ctx, cl); err == nil {
 				liveSessions = ls
 			}
 		}
@@ -4932,7 +4935,7 @@ func (s *Service) BroadcastBinMessage(ctx context.Context, binID string, viewer 
 		targetLabel = grp.Name
 	}
 
-	sessions, _, err := cl.ListSessions(ctx)
+	sessions, _, err := s.listSessionsByScope(ctx, cl)
 	if err != nil {
 		return BinBroadcastResult{}, err
 	}
@@ -5017,7 +5020,7 @@ func (s *Service) ListMemberLoginSessions(ctx context.Context, binID string, use
 		sessions = []siloclient.LoginSession{}
 	}
 	activeStreams := 0
-	if live, _, err := cl.ListSessions(ctx); err == nil {
+	if live, _, err := s.listSessionsByScope(ctx, cl); err == nil {
 		for _, sess := range live {
 			if sess.NumericUserID() == userID {
 				activeStreams++
@@ -5100,8 +5103,8 @@ func (s *Service) SignOutMemberAllDevices(ctx context.Context, binID string, use
 		return MemberSignOutResult{}, err
 	}
 	stopped := 0
-	if viewer.Admin || scope.bin.AllowStopStreams {
-		if live, _, err := cl.ListSessions(ctx); err == nil {
+	if (viewer.Admin || scope.bin.AllowStopStreams) && s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) && s.hasSessionsSummaryScope(ctx) {
+		if live, _, err := s.listSessionsByScope(ctx, cl); err == nil {
 			for _, sess := range live {
 				if sess.NumericUserID() == userID && strings.TrimSpace(sess.SessionID) != "" {
 					if err := cl.TerminateSession(ctx, sess.SessionID, "Signed out from all devices by Bin Manager.", viewer.UserID); err == nil {

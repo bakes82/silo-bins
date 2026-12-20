@@ -1061,6 +1061,36 @@ func (s PlaybackSession) DisplayTitle() string {
 	return s.SeriesTitle
 }
 
+// ListSessionsSummary queries only the lightweight /admin/sessions/summary
+// endpoint covered by admin:sessions:summary:read (or admin:monitor:read)
+// without touching /api/v2/admin/sessions.
+func (c *Client) ListSessionsSummary(ctx context.Context) ([]PlaybackSession, error) {
+	var summary struct {
+		Count int `json:"count"`
+		Items []struct {
+			UserID      string `json:"user_id"`
+			MediaTitle  string `json:"media_title"`
+			MediaType   string `json:"media_type"`
+			SeriesTitle string `json:"series_title"`
+			IsPaused    bool   `json:"is_paused"`
+		} `json:"items"`
+	}
+	if _, err := c.do(ctx, http.MethodGet, "/api/v2/admin/sessions/summary?limit=100", nil, "", 0, &summary); err != nil {
+		return nil, err
+	}
+	out := make([]PlaybackSession, 0, len(summary.Items))
+	for _, it := range summary.Items {
+		out = append(out, PlaybackSession{
+			UserID:      it.UserID,
+			MediaTitle:  it.MediaTitle,
+			MediaType:   it.MediaType,
+			SeriesTitle: it.SeriesTitle,
+			IsPaused:    it.IsPaused,
+		})
+	}
+	return out, nil
+}
+
 // ListSessions tries the full admin sessions endpoint (admin:monitor:read)
 // first so session_id, transcode state, and progress are available for stop/
 // message actions, falling back cleanly to /admin/sessions/summary if the key
@@ -1099,28 +1129,9 @@ func (c *Client) ListSessions(ctx context.Context) ([]PlaybackSession, bool, err
 		cursor = next
 	}
 
-	var summary struct {
-		Count int `json:"count"`
-		Items []struct {
-			UserID      string `json:"user_id"`
-			MediaTitle  string `json:"media_title"`
-			MediaType   string `json:"media_type"`
-			SeriesTitle string `json:"series_title"`
-			IsPaused    bool   `json:"is_paused"`
-		} `json:"items"`
-	}
-	if _, err2 := c.do(ctx, http.MethodGet, "/api/v2/admin/sessions/summary?limit=100", nil, "", 0, &summary); err2 != nil {
+	out, err2 := c.ListSessionsSummary(ctx)
+	if err2 != nil {
 		return nil, false, err2
-	}
-	out := make([]PlaybackSession, 0, len(summary.Items))
-	for _, it := range summary.Items {
-		out = append(out, PlaybackSession{
-			UserID:      it.UserID,
-			MediaTitle:  it.MediaTitle,
-			MediaType:   it.MediaType,
-			SeriesTitle: it.SeriesTitle,
-			IsPaused:    it.IsPaused,
-		})
 	}
 	return out, false, nil
 }

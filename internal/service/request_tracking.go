@@ -1302,7 +1302,7 @@ func (s *Service) ReconcileRequestReadiness(ctx context.Context) int {
 	if err != nil {
 		return 0
 	}
-	snap, _ := fetchSiloSnapshot(ctx, cl, false, true)
+	snap, _ := s.fetchSiloSnapshot(ctx, cl, false, true)
 	return s.reconcileRequestReadinessWithSnapshot(ctx, st, cl, snap)
 }
 

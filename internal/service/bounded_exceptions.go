@@ -405,7 +405,7 @@ func (s *Service) CreateFinishCurrentItemException(
 	// If session_id matches an active live Silo session, validate authoritative runtime/live status.
 	var matchedSession *siloclient.PlaybackSession
 	if sessionID != "" {
-		if sessions, _, sErr := cl.ListSessions(ctx); sErr == nil {
+		if sessions, _, sErr := s.listSessionsByScope(ctx, cl); sErr == nil {
 			for i := range sessions {
 				if sessions[i].SessionID == sessionID {
 					cp := sessions[i]
@@ -665,7 +665,7 @@ func (s *Service) PreviewMovieNight(ctx context.Context, binID string, viewer Vi
 	var sessions []siloclient.PlaybackSession
 	var sessErr error
 	if s.hasSessionsSummaryScope(ctx) {
-		sessions, _, sessErr = cl.ListSessions(ctx)
+		sessions, _, sessErr = s.listSessionsByScope(ctx, cl)
 	} else {
 		sessErr = errors.New("sessions summary scope not granted")
 	}
