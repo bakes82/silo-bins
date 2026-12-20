@@ -2705,7 +2705,8 @@ func (s *Service) MessageBinSession(ctx context.Context, binID, sessionID, text 
 	if err != nil {
 		return err
 	}
-	if err := cl.MessageSession(ctx, sessionID, text, viewer.UserID); err != nil {
+	terms := s.currentTerms()
+	if err := cl.MessageSessionTitled(ctx, sessionID, terms.ManagerRole, text, viewer.UserID); err != nil {
 		return err
 	}
 	_ = s.recordAudit(st, store.AuditEntry{

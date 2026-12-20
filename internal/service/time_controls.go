@@ -2001,13 +2001,14 @@ func (s *Service) enforceBinWithData(
 
 		// Priority 0: Profile/Person-scoped pause (HH-01) — stops ONLY this
 		// exact profile/user without affecting siblings or other household members.
+		terms := s.currentTerms()
 		if pf, frozen := activePersonFreeze(scope.bin, sess.NumericUserID(), sess.ProfileID, now); frozen {
 			res.CheckedSessions++
 			freezeText := strings.TrimSpace(pf.Reason)
 			if freezeText == "" {
 				freezeText = "Playback temporarily paused."
 			}
-			reason := fmt.Sprintf("Playback paused by Bin Manager: %s", freezeText)
+			reason := fmt.Sprintf("Playback paused by %s: %s", terms.ManagerRole, freezeText)
 			if err := cl.TerminateSession(ctx, sess.SessionID, reason, 0); err == nil {
 				res.SessionsStopped++
 				targetLabel := member.Username
@@ -2053,16 +2054,16 @@ func (s *Service) enforceBinWithData(
 			}
 			var reason string
 			if ev.rule.EnforcementMode == "transcode_only" {
-				reason = "Transcoding paused by Bin Manager"
+				reason = fmt.Sprintf("Transcoding paused by %s", terms.ManagerRole)
 				if freezeText := strings.TrimSpace(ev.rule.FreezeReason); freezeText != "" {
-					reason = fmt.Sprintf("Transcoding paused by Bin Manager: %s", freezeText)
+					reason = fmt.Sprintf("Transcoding paused by %s: %s", terms.ManagerRole, freezeText)
 				}
 			} else {
 				freezeText := strings.TrimSpace(ev.rule.FreezeReason)
 				if freezeText == "" {
 					freezeText = "Playback temporarily paused."
 				}
-				reason = fmt.Sprintf("Playback paused by Bin Manager: %s", freezeText)
+				reason = fmt.Sprintf("Playback paused by %s: %s", terms.ManagerRole, freezeText)
 			}
 			if err := cl.TerminateSession(ctx, sess.SessionID, reason, 0); err == nil {
 				res.SessionsStopped++
@@ -3046,14 +3047,15 @@ func (s *Service) AdjustTimeRuleBudgetWithNote(ctx context.Context, binID, ruleI
 	// only when Live Stream Controls are enabled for this Bin and sessions:control is granted.
 	if scope.bin.AllowStopStreams && s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) && (reset || appliedDelta != 0) {
 		if sessions, _, err := s.listSessionsByScope(ctx, cl); err == nil {
+			terms := s.currentTerms()
 			var msg string
 			switch {
 			case reset:
-				msg = "Bin Manager reset today's watch-time adjustment."
+				msg = fmt.Sprintf("%s reset today's watch-time adjustment.", terms.ManagerRole)
 			case appliedDelta > 0:
-				msg = fmt.Sprintf("Bin Manager added +%s of watch time!", formatDurationHM(appliedDelta))
+				msg = fmt.Sprintf("%s added +%s of watch time!", terms.ManagerRole, formatDurationHM(appliedDelta))
 			default:
-				msg = fmt.Sprintf("Bin Manager reduced today's watch time by %s.", formatDurationHM(-appliedDelta))
+				msg = fmt.Sprintf("%s reduced today's watch time by %s.", terms.ManagerRole, formatDurationHM(-appliedDelta))
 			}
 			if note != "" {
 				msg = fmt.Sprintf("%s (%s)", msg, note)
@@ -3067,7 +3069,7 @@ func (s *Service) AdjustTimeRuleBudgetWithNote(ctx context.Context, binID, ruleI
 				}
 				if ruleMatchesTarget(updated, scope, sess.NumericUserID(), sess.ProfileID) &&
 					timeRuleMatchesDevice(scope.bin, updated, sess.NumericUserID(), sess.DeviceID, sess.ClientName, sess.DevicePlatform) {
-					_ = cl.MessageSession(ctx, sess.SessionID, msg, viewer.UserID)
+					_ = cl.MessageSessionTitled(ctx, sess.SessionID, terms.ManagerRole, msg, viewer.UserID)
 				}
 			}
 		}

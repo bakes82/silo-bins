@@ -1146,10 +1146,18 @@ func (c *Client) TerminateSession(ctx context.Context, sessionID, reason string,
 }
 
 func (c *Client) MessageSession(ctx context.Context, sessionID, text string, actorUserID int) error {
+	return c.MessageSessionTitled(ctx, sessionID, "Bin Steward", text, actorUserID)
+}
+
+func (c *Client) MessageSessionTitled(ctx context.Context, sessionID, title, text string, actorUserID int) error {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		title = "Bin Steward"
+	}
 	_, err := c.do(ctx, http.MethodPost, "/api/v2/admin/sessions/"+url.PathEscape(sessionID)+"/message", map[string]any{
 		"command_id": newUUIDv4(),
 		"sequence":   time.Now().UnixMilli(),
-		"title":      "Bin Manager",
+		"title":      title,
 		"message":    text,
 	}, "", actorUserID, nil)
 	return err

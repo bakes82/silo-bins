@@ -740,7 +740,7 @@ func TestTranscodeOnlyEnforcementModeScheduleQuotaFreezeAndGrace(t *testing.T) {
 	if len(fake.terminations) != 1 || fake.terminations[0].SessionID != "sess-tc-q" {
 		t.Fatalf("freeze transcode_only should stop only transcoding stream, got %+v", fake.terminations)
 	}
-	if fake.terminations[0].Reason != "Transcoding paused by Bin Manager: Server backup" {
+	if fake.terminations[0].Reason != "Transcoding paused by Bin Steward: Server backup" {
 		t.Fatalf("freeze stop reason = %q", fake.terminations[0].Reason)
 	}
 	fake.mu.Unlock()

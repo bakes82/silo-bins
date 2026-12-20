@@ -411,17 +411,32 @@ export function MovieNightDialog({
 
           {/* 2. Participating Members / Profiles */}
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Label>Who is watching? (explicit profiles only)</Label>
-              {selectedKeys.length > 0 && (
-                <button
+              <div className="flex items-center gap-1.5">
+                <Button
                   type="button"
-                  onClick={() => setSelectedKeys([])}
-                  className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline"
+                  size="xs"
+                  variant="outline"
+                  disabled={
+                    loadingProfiles ||
+                    profiles.length === 0 ||
+                    selectedKeys.length === profiles.length
+                  }
+                  onClick={() => setSelectedKeys(profiles.map((p) => p.key))}
                 >
-                  Clear ({selectedKeys.length})
-                </button>
-              )}
+                  Select all
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={selectedKeys.length === 0}
+                  onClick={() => setSelectedKeys([])}
+                >
+                  Clear all{selectedKeys.length > 0 ? ` (${selectedKeys.length})` : ""}
+                </Button>
+              </div>
             </div>
             <div className="border-border bg-surface/50 max-h-36 space-y-2 overflow-y-auto rounded-xl border p-3">
               {loadingProfiles ? (
