@@ -1,0 +1,78 @@
+{
+  "plugin_id": "silo-bins",
+  "version": "0.1.0",
+  "checksum": "__CHECKSUM__",
+  "silo_api_version": "v1",
+  "stay_running": true,
+  "category": "Access & Delegation",
+  "presentation": {
+    "display_name": "Bins",
+    "summary": "Delegated group management: sub-bins, stream budgets, VIP priority, shared collections, and default home layouts."
+  },
+  "supported_platforms": [
+    { "os": "linux", "arch": "amd64" },
+    { "os": "linux", "arch": "arm64" },
+    { "os": "darwin", "arch": "arm64" }
+  ],
+  "metadata": {
+    "configuration_check": true
+  },
+  "global_config_schema": [
+    {
+      "key": "connection",
+      "title": "Silo Server Connection",
+      "description": "Configure the Silo Server base URL and the least-privilege scoped API key that Bins uses for delegated administration.",
+      "json_schema": "{\"type\":\"object\",\"required\":[\"silo_base_url\",\"api_key\"],\"properties\":{\"silo_base_url\":{\"type\":\"string\",\"title\":\"Silo Server Base URL\",\"description\":\"Internal URL of your Silo Server instance (e.g. http://127.0.0.1:8080).\",\"default\":\"http://127.0.0.1:8080\"},\"api_key\":{\"type\":\"string\",\"title\":\"Scoped API Key\",\"description\":\"Admin API key granted only the delegated Bin scopes (users, profiles, subgroups, collections, sections, catalog read, invitations, requests moderate, sessions).\",\"format\":\"password\",\"writeOnly\":true},\"data_dir\":{\"type\":\"string\",\"title\":\"Bin Data Directory\",\"description\":\"Writable directory where Bins stores Bin definitions, shared collection mirrors, and audit logs.\",\"default\":\"/var/lib/silo/silo-bins\"}}}",
+      "required": true
+    }
+  ],
+  "capabilities": [
+    {
+      "type": "http_routes.v1",
+      "id": "bins-ui",
+      "display_name": "Bins",
+      "description": "Delegated group management, sub-bins, shared collections, and default home layouts."
+    },
+    {
+      "type": "scheduled_task.v1",
+      "id": "reconcile",
+      "display_name": "Reconcile Bin Collections & Home Layouts",
+      "description": "Keeps shared Bin collections and default Home layouts synchronized across all Bin member accounts.",
+      "scheduled_task": {
+        "default_trigger": { "type": "interval", "interval_ms": 900000 }
+      }
+    }
+  ],
+  "http_routes": [
+    {
+      "id": "bins-user-home",
+      "method": "GET",
+      "path": "/",
+      "access": "authenticated",
+      "navigable": true,
+      "navigation_label": "Bins",
+      "navigation_kind": "user"
+    },
+    {
+      "id": "bins-owner-home",
+      "method": "GET",
+      "path": "/owner",
+      "access": "admin",
+      "navigable": true,
+      "navigation_label": "Bins",
+      "navigation_kind": "admin"
+    },
+    {
+      "id": "bins-api",
+      "method": "*",
+      "path": "/api/*",
+      "access": "authenticated"
+    },
+    {
+      "id": "bins-spa-fallback",
+      "method": "GET",
+      "path": "/*",
+      "access": "authenticated"
+    }
+  ]
+}

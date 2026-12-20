@@ -1,0 +1,93 @@
+# Silo Bins
+
+Delegated group administration plugin for **[Silo Server](https://github.com/bakes82/silo-server)** — manage isolated groups (**Bins**) with hard stream/transcode ceilings, nested tiers (**Bays** / **Sub-Bins**), viewing schedules (**Gate Hours**), temporary unlocks (**Gate Passes**), shared collections (**Crates**), scoped Home screens, operational activity (**Bin Ledger**), analytics (**Almanac**), live broadcasts (**Town Crier**), and a customizable server-wide vocabulary.
+
+---
+
+## Key Capabilities
+
+### Server Owner Setup (`/owner`)
+- **Delegated Bins & Hard Ceilings:** Bind top-level Silo Access Groups 1:1 to self-contained Bins with hard concurrent stream/transcode pools, VIP preemption priority, **Oversubscribed** vs **Strict Seats** budgets, reusable **Templates**, and per-Bin capability toggles.
+- **Co-Manager Scoped Roles:** Assign **Full Managers** (`Bin Steward`) and day-to-day **Helpers** (`Bin Helper`, who can approve requests, pause/stop streams, grant time rewards, and issue bounded passes without modifying accounts, structure, or webhooks).
+- **Owner-Only Cross-Bin Demand Radar:** Surface overlapping media requests across multiple Bins with 1-click bulk approval while keeping Bins 100% blind to each other.
+- **Service Health & Scheduled Maintenance Notices:** Real-time watchdog freshness, expiry reconciliation backlog, storage durability, upstream Silo status, truthful playback-admission mode, and informational maintenance banners.
+- **Server-Wide Variable Terminology:** Choose between **Silo Farm** *(default: Bin, Bay, Bin Steward, Gate Hours, Gate Pass, Crates, Fresh Harvest, Almanac, Bin Ledger, Town Crier, Time Reserve, Dispatch Queue)*, **Generic** *(Bin, Sub-Bin, Bin Manager, Schedules & Limits, Temporary Pass, Shared Collections, New This Week, Insights, Bin Activity, Broadcast, Time Bank, Approval Inbox)*, or **Custom** (override any of the 23 variables with a live UI preview).
+
+### Everyday Manager & Helper Workspace (`/`)
+Streamlined 4-item navigation (**Home**, **Requests**, **Members**, **Settings**) with full deep-link compatibility:
+- **Home:** People-first dashboard with live watching cards, versioned effective-policy explanations (`Gate Closed until 7:00 AM`, remaining allowance, caveats), 2-tap profile-scoped `+15 min` / `+30 min` / `Pause` actions, **Group Gate Pass**, **Town Crier** live stream broadcasts, **Bin Ledger** (with safe compensating undo), and collapsible **Flow Ceiling & Diagnostics**.
+- **Requests:** Unified **Dispatch Queue / Approval Inbox** merging extra-time asks, title-pass asks, reward requests, and media requests with durable decision receipts, concurrent-decision conflict handling (`409 already_decided`), in-app notifications, and **Auto-Rules** moderation.
+- **Members:**
+  - **People & Setup:** Guided 4-step **Bin Setup & Handoff** checklist, seat-aware add flows (Invite Bin Helper, Add Shared Profile, Add Separate Account, Add Temporary Guest), nested **Bays / Sub-Bins**, friendly device nicknames + new-device login alerts.
+  - **Gate Hours / Schedules:** Plain-English **Quick Schedules** with live policy preview, date-bounded **Open-Gate Exceptions**, 4-step **Advanced Time Rules** (device-type filters, daily/weekend/weekly budgets, calm countdown warnings, finish-current-title grace), weekly calendar view, and **Time Reserve / Rewards** (configurable presets + past-entry autocomplete + rollover).
+  - **Gate Passes / Temporary Access:** Intent-driven title unlocks, download/stream boosts, and guest expirations with truthful rollback-pending/superseded conflict tracking and safe rollback retry.
+  - **Invites & Setup:** Email invites (including safely verified Helper handoff), bounded signup codes with QR guest passes, and per-Bay onboarding guidelines.
+- **Settings:** Ownership-tagged **Crates / Shared Collections** with guided **Share a Crate** permission-filtered Home preview, scoped & scheduled **Home Screen** designer, **Almanac / Insights**, and Silo-native **Discord & Generic HMAC-SHA256 Webhooks**.
+
+### Member Hub (`My Bin`)
+- Lazy-loaded landing centered on effective viewing status, contextual quick actions (`Ask for Gate Pass`, `Request Reward`, `Something isn't working?` redacted diagnostics), **Fresh Harvest / New This Week** profile-filtered arrivals, **My Requests** progress timelines + follow subscriptions, **My Devices** self-service active playback & login-session controls, and **Almanac & Crates**.
+
+---
+
+## Required Least-Privilege Silo API Key Scopes
+
+Create a scoped API key in Silo (**Admin → API Keys**), set its rate tier to **Elevated** (recommended for mirror sync & Home pushes), and grant only:
+
+- `admin:users`
+- `admin:users:profiles`
+- `admin:users:collections`
+- `admin:users:sections`
+- `admin:users:catalog:read`
+- `admin:access-groups:subgroups`
+- `admin:invitations`
+- `admin:requests:moderate`
+- `admin:monitor:read` *(or `admin:sessions:summary:read` for read-only telemetry)*
+- `admin:sessions:control` *(optional — required for live stream stop/message & time-rule enforcement)*
+
+---
+
+## Development, Testing & Packaging
+
+### Frontend (`web/`)
+```bash
+cd web
+npm ci
+npm run typecheck      # tsc --noEmit
+npm run build          # builds embedded UI into ../internal/ui/dist
+npm run test:ui        # Playwright browser regression tests
+```
+
+### Backend (Go 1.26+)
+```bash
+go vet ./...
+go test -race -count=1 ./...
+```
+
+### Deterministic Release Packaging
+```bash
+chmod +x scripts/package.sh
+./scripts/package.sh
+# Override release version consistently across archive, packaged manifest & binary:
+VERSION=0.2.0 ./scripts/package.sh
+# Run isolated packaging & provenance verification suite:
+./scripts/test_package.sh
+```
+`scripts/package.sh` deterministically typechecks and builds the frontend, verifies the frontend source digest (`internal/ui/dist/.source-digest`), compiles the static Go plugin binary with `-X main.buildVersion`, stamps the binary SHA-256 into `manifest.json`, and outputs `dist/silo-bins-<version>-<os>-<arch>.zip`.
+
+---
+
+## Repository Layout
+
+```text
+.
+├── main.go                     # Plugin entrypoint, manifest version/checksum loader & lifecycle
+├── manifest.json               # Silo plugin manifest & config schema
+├── internal/
+│   ├── store/                  # Atomic, dir-fsynced JSON store with BatchUpdate & secondary indexes
+│   ├── siloclient/             # Strict paginated Silo Admin HTTP client
+│   ├── service/                # Authorization, policies, routines, passes, mirrors, terminology & jobs
+│   ├── server/                 # Authenticated HTTP API routes & SPA serving
+│   └── ui/                     # Embedded production web bundle (internal/ui/dist)
+├── web/                        # React 19 + TypeScript + Tailwind v4 SPA & Playwright UI tests
+└── scripts/                    # Deterministic packager, packaging tests & local demo seeder
+```

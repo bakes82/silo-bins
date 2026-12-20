@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Frontend (Typecheck, UI Tests & Build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: web
+        run: npm run typecheck
+
+      - name: Install Playwright Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser UI tests
+        working-directory: web
+        run: npm run test:ui
+
+      - name: Build production UI & source digest
+        run: ./scripts/package.sh --build-ui-only
+
+      - name: Upload built UI dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-dist
+          path: internal/ui/dist
+          include-hidden-files: true
+          retention-days: 1
+
+  go:
+    name: Backend (Vet, Race Tests & Package)
+    runs-on: ubuntu-latest
+    needs: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Download built UI dist
+        uses: actions/download-artifact@v4
+        with:
+          name: ui-dist
+          path: internal/ui/dist
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Go test (race detector)
+        run: go test -race -count=1 ./...
+
+      - name: Package release archive (verify fresh UI digest)
+        run: ALLOW_PREBUILT_UI=1 ./scripts/package.sh

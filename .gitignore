@@ -1,0 +1,21 @@
+# Build & release artifacts
+/dist/
+*.zip
+*.tmp
+*.log
+coverage.*
+
+# Frontend dependencies & test reports
+web/node_modules/
+web/test-results/
+web/playwright-report/
+
+# Local-only assets, planning notes, and scratch audits
+/promo-video/
+/ADVERSARIAL_REVIEW.md
+/docs/household-roadmap/
+
+# OS & environment files
+.DS_Store
+.env
+.env.*
