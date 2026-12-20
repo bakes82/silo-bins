@@ -1,5 +1,7 @@
 # Silo Bins
 
+[**Explore the showcase →**](https://bakes82.github.io/silo-bins/) · [Watch the 30-second tour](https://bakes82.github.io/silo-bins/#film)
+
 Delegated group administration plugin for **[Silo Server](https://github.com/bakes82/silo-server)** — manage isolated groups (**Bins**) with hard stream/transcode ceilings, nested tiers (**Bays** / **Sub-Bins**), viewing schedules (**Gate Hours**), temporary unlocks (**Gate Passes**), shared collections (**Crates**), scoped Home screens, operational activity (**Bin Ledger**), analytics (**Almanac**), live broadcasts (**Town Crier**), and a customizable server-wide vocabulary.
 
 ---
