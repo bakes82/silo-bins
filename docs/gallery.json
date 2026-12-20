@@ -1,0 +1,482 @@
+[
+  {
+    "id": "owner-bins",
+    "title": "Configured Bins",
+    "category": "Owner",
+    "src": "assets/screenshots/owner-bins.png"
+  },
+  {
+    "id": "owner-audit",
+    "title": "Owner audit log",
+    "category": "Owner",
+    "src": "assets/screenshots/owner-audit.png"
+  },
+  {
+    "id": "overview",
+    "title": "Household Home",
+    "category": "Workspace",
+    "src": "assets/screenshots/overview.png"
+  },
+  {
+    "id": "requests",
+    "title": "Dispatch Queue",
+    "category": "Workspace",
+    "src": "assets/screenshots/requests.png"
+  },
+  {
+    "id": "members",
+    "title": "Members",
+    "category": "Workspace",
+    "src": "assets/screenshots/members.png"
+  },
+  {
+    "id": "time-controls",
+    "title": "Gate Hours",
+    "category": "Workspace",
+    "src": "assets/screenshots/time-controls.png"
+  },
+  {
+    "id": "passes",
+    "title": "Gate Passes",
+    "category": "Workspace",
+    "src": "assets/screenshots/passes.png"
+  },
+  {
+    "id": "invites",
+    "title": "Invites & Setup",
+    "category": "Workspace",
+    "src": "assets/screenshots/invites.png"
+  },
+  {
+    "id": "collections",
+    "title": "Crates",
+    "category": "Workspace",
+    "src": "assets/screenshots/collections.png"
+  },
+  {
+    "id": "home",
+    "title": "Home Screen",
+    "category": "Workspace",
+    "src": "assets/screenshots/home.png"
+  },
+  {
+    "id": "insights",
+    "title": "Bin Ledger",
+    "category": "Workspace",
+    "src": "assets/screenshots/insights.png"
+  },
+  {
+    "id": "webhooks",
+    "title": "Town Crier & Webhooks",
+    "category": "Workspace",
+    "src": "assets/screenshots/webhooks.png"
+  },
+  {
+    "id": "my-bin",
+    "title": "My Bin",
+    "category": "Member",
+    "src": "assets/screenshots/my-bin.png"
+  },
+  {
+    "id": "owner-radar",
+    "title": "Demand & Capacity Radar",
+    "category": "Owner",
+    "src": "assets/screenshots/owner-radar.png"
+  },
+  {
+    "id": "owner-templates",
+    "title": "Bin templates",
+    "category": "Owner",
+    "src": "assets/screenshots/owner-templates.png"
+  },
+  {
+    "id": "owner-health",
+    "title": "Service Health & Notices",
+    "category": "Owner",
+    "src": "assets/screenshots/owner-health.png"
+  },
+  {
+    "id": "owner-terminology",
+    "title": "Terminology",
+    "category": "Owner",
+    "src": "assets/screenshots/owner-terminology.png"
+  },
+  {
+    "id": "create-bin",
+    "title": "Create a Bin",
+    "category": "Owner",
+    "src": "assets/screenshots/create-bin.png"
+  },
+  {
+    "id": "create-template",
+    "title": "Create a Bin template",
+    "category": "Owner",
+    "src": "assets/screenshots/create-template.png"
+  },
+  {
+    "id": "diagnostics",
+    "title": "Flow Ceiling & Diagnostics",
+    "category": "Workspace",
+    "src": "assets/screenshots/diagnostics.png"
+  },
+  {
+    "id": "town-crier",
+    "title": "Town Crier message",
+    "category": "Workspace",
+    "src": "assets/screenshots/town-crier.png"
+  },
+  {
+    "id": "group-gate-pass",
+    "title": "Group Gate Pass",
+    "category": "Workspace",
+    "src": "assets/screenshots/group-gate-pass.png"
+  },
+  {
+    "id": "pause-profile",
+    "title": "Pause a profile",
+    "category": "Workspace",
+    "src": "assets/screenshots/pause-profile.png"
+  },
+  {
+    "id": "requests-asks",
+    "title": "Time & Title Asks",
+    "category": "Workspace",
+    "src": "assets/screenshots/requests-asks.png"
+  },
+  {
+    "id": "requests-media",
+    "title": "Media Requests",
+    "category": "Workspace",
+    "src": "assets/screenshots/requests-media.png"
+  },
+  {
+    "id": "request-rules",
+    "title": "Automatic request rules",
+    "category": "Workspace",
+    "src": "assets/screenshots/request-rules.png"
+  },
+  {
+    "id": "create-request-rule",
+    "title": "Create an automatic request rule",
+    "category": "Workspace",
+    "src": "assets/screenshots/create-request-rule.png"
+  },
+  {
+    "id": "bays",
+    "title": "Bays",
+    "category": "Workspace",
+    "src": "assets/screenshots/bays.png"
+  },
+  {
+    "id": "stewards",
+    "title": "Bin Steward & Bin Helpers",
+    "category": "Workspace",
+    "src": "assets/screenshots/stewards.png"
+  },
+  {
+    "id": "devices",
+    "title": "Household devices",
+    "category": "Workspace",
+    "src": "assets/screenshots/devices.png"
+  },
+  {
+    "id": "add-member",
+    "title": "Add a member",
+    "category": "Workspace",
+    "src": "assets/screenshots/add-member.png"
+  },
+  {
+    "id": "edit-member",
+    "title": "Member settings",
+    "category": "Workspace",
+    "src": "assets/screenshots/edit-member.png"
+  },
+  {
+    "id": "profiles",
+    "title": "Profiles & PIN",
+    "category": "Workspace",
+    "src": "assets/screenshots/profiles.png"
+  },
+  {
+    "id": "login-sessions",
+    "title": "Devices & Sign Out",
+    "category": "Workspace",
+    "src": "assets/screenshots/login-sessions.png"
+  },
+  {
+    "id": "guest-pass",
+    "title": "QR Guest Pass",
+    "category": "Workspace",
+    "src": "assets/screenshots/guest-pass.png"
+  },
+  {
+    "id": "create-bay",
+    "title": "Create a Bay",
+    "category": "Workspace",
+    "src": "assets/screenshots/create-bay.png"
+  },
+  {
+    "id": "calendar",
+    "title": "Gate Hours week calendar",
+    "category": "Workspace",
+    "src": "assets/screenshots/calendar.png"
+  },
+  {
+    "id": "time-reserve",
+    "title": "Time Reserve",
+    "category": "Workspace",
+    "src": "assets/screenshots/time-reserve.png"
+  },
+  {
+    "id": "schedule",
+    "title": "Set up a family schedule",
+    "category": "Workspace",
+    "src": "assets/screenshots/schedule.png"
+  },
+  {
+    "id": "advanced-rule",
+    "title": "Advanced Gate Hours rule",
+    "category": "Workspace",
+    "src": "assets/screenshots/advanced-rule.png"
+  },
+  {
+    "id": "gate-exception",
+    "title": "Open-Gate Exception",
+    "category": "Workspace",
+    "src": "assets/screenshots/gate-exception.png"
+  },
+  {
+    "id": "watch-log",
+    "title": "Watch Log",
+    "category": "Workspace",
+    "src": "assets/screenshots/watch-log.png"
+  },
+  {
+    "id": "adjust-time",
+    "title": "Adjust watch time",
+    "category": "Workspace",
+    "src": "assets/screenshots/adjust-time.png"
+  },
+  {
+    "id": "grant-pass",
+    "title": "Grant a Gate Pass",
+    "category": "Workspace",
+    "src": "assets/screenshots/grant-pass.png"
+  },
+  {
+    "id": "welcome",
+    "title": "Welcome & Guidelines",
+    "category": "Workspace",
+    "src": "assets/screenshots/welcome.png"
+  },
+  {
+    "id": "invite-qr",
+    "title": "Share an invite QR code",
+    "category": "Workspace",
+    "src": "assets/screenshots/invite-qr.png"
+  },
+  {
+    "id": "share-crate",
+    "title": "Share a Crate",
+    "category": "Workspace",
+    "src": "assets/screenshots/share-crate.png"
+  },
+  {
+    "id": "home-override",
+    "title": "Scoped Home layout",
+    "category": "Workspace",
+    "src": "assets/screenshots/home-override.png"
+  },
+  {
+    "id": "scheduled-layout",
+    "title": "Scheduled Home layout",
+    "category": "Workspace",
+    "src": "assets/screenshots/scheduled-layout.png"
+  },
+  {
+    "id": "viewing",
+    "title": "Viewing Overview",
+    "category": "Workspace",
+    "src": "assets/screenshots/viewing.png"
+  },
+  {
+    "id": "activity",
+    "title": "Full Activity",
+    "category": "Workspace",
+    "src": "assets/screenshots/activity.png"
+  },
+  {
+    "id": "killed-streams",
+    "title": "Killed Streams",
+    "category": "Workspace",
+    "src": "assets/screenshots/killed-streams.png"
+  },
+  {
+    "id": "bandwidth",
+    "title": "Health & Bandwidth",
+    "category": "Workspace",
+    "src": "assets/screenshots/bandwidth.png"
+  },
+  {
+    "id": "rewind",
+    "title": "Rewind & Records",
+    "category": "Workspace",
+    "src": "assets/screenshots/rewind.png"
+  },
+  {
+    "id": "webhook-destination",
+    "title": "Add a webhook destination",
+    "category": "Workspace",
+    "src": "assets/screenshots/webhook-destination.png"
+  },
+  {
+    "id": "my-requests",
+    "title": "My Requests",
+    "category": "Member",
+    "src": "assets/screenshots/my-requests.png"
+  },
+  {
+    "id": "my-devices",
+    "title": "My Devices",
+    "category": "Member",
+    "src": "assets/screenshots/my-devices.png"
+  },
+  {
+    "id": "my-library",
+    "title": "My Almanac & Crates",
+    "category": "Member",
+    "src": "assets/screenshots/my-library.png"
+  },
+  {
+    "id": "ask-time",
+    "title": "Ask for more time",
+    "category": "Member",
+    "src": "assets/screenshots/ask-time.png"
+  },
+  {
+    "id": "ask-pass",
+    "title": "Ask for a Gate Pass",
+    "category": "Member",
+    "src": "assets/screenshots/ask-pass.png"
+  },
+  {
+    "id": "ask-reward",
+    "title": "Request a reward",
+    "category": "Member",
+    "src": "assets/screenshots/ask-reward.png"
+  },
+  {
+    "id": "playback-help",
+    "title": "Playback help",
+    "category": "Member",
+    "src": "assets/screenshots/playback-help.png"
+  },
+  {
+    "id": "edit-bin",
+    "title": "Bin settings: Basics & Group",
+    "category": "Owner",
+    "src": "assets/screenshots/edit-bin.png"
+  },
+  {
+    "id": "bin-capacity",
+    "title": "Bin settings: Capacity & Team",
+    "category": "Owner",
+    "src": "assets/screenshots/bin-capacity.png"
+  },
+  {
+    "id": "bin-capabilities",
+    "title": "Bin settings: Capabilities & Review",
+    "category": "Owner",
+    "src": "assets/screenshots/bin-capabilities.png"
+  },
+  {
+    "id": "maintenance",
+    "title": "Schedule a maintenance notice",
+    "category": "Owner",
+    "src": "assets/screenshots/maintenance.png"
+  },
+  {
+    "id": "device-name",
+    "title": "Rename a household device",
+    "category": "Workspace",
+    "src": "assets/screenshots/device-name.png"
+  },
+  {
+    "id": "profile-pin",
+    "title": "Set a profile PIN",
+    "category": "Workspace",
+    "src": "assets/screenshots/profile-pin.png"
+  },
+  {
+    "id": "bank-reward",
+    "title": "Reward Time Reserve",
+    "category": "Workspace",
+    "src": "assets/screenshots/bank-reward.png"
+  },
+  {
+    "id": "rule-step-2",
+    "title": "Gate Hours rule: Devices",
+    "category": "Workspace",
+    "src": "assets/screenshots/rule-step-2.png"
+  },
+  {
+    "id": "rule-step-3",
+    "title": "Gate Hours rule: Schedule & Limits",
+    "category": "Workspace",
+    "src": "assets/screenshots/rule-step-3.png"
+  },
+  {
+    "id": "rule-step-4",
+    "title": "Gate Hours rule: Warnings & Review",
+    "category": "Workspace",
+    "src": "assets/screenshots/rule-step-4.png"
+  },
+  {
+    "id": "request-rule-step-2",
+    "title": "Automatic request rule: Format & Quality",
+    "category": "Workspace",
+    "src": "assets/screenshots/request-rule-step-2.png"
+  },
+  {
+    "id": "request-rule-step-3",
+    "title": "Automatic request rule: Content, People & Studios",
+    "category": "Workspace",
+    "src": "assets/screenshots/request-rule-step-3.png"
+  },
+  {
+    "id": "request-rule-step-4",
+    "title": "Automatic request rule: Review & Save",
+    "category": "Workspace",
+    "src": "assets/screenshots/request-rule-step-4.png"
+  },
+  {
+    "id": "webhook-alerts",
+    "title": "Webhook alerts to route",
+    "category": "Workspace",
+    "src": "assets/screenshots/webhook-alerts.png"
+  },
+  {
+    "id": "webhook-digest",
+    "title": "Weekly digest settings",
+    "category": "Workspace",
+    "src": "assets/screenshots/webhook-digest.png"
+  },
+  {
+    "id": "pass-unlocks",
+    "title": "Gate Pass permissions",
+    "category": "Workspace",
+    "src": "assets/screenshots/pass-unlocks.png"
+  },
+  {
+    "id": "pass-review",
+    "title": "Gate Pass duration & review",
+    "category": "Workspace",
+    "src": "assets/screenshots/pass-review.png"
+  },
+  {
+    "id": "crate-preview",
+    "title": "Crate audience preview",
+    "category": "Workspace",
+    "src": "assets/screenshots/crate-preview.png"
+  }
+]

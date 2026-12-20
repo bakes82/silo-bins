@@ -8,6 +8,16 @@ GitHub Pages from transforming the assets.
 The feature names match the Silo Farm and Generic presets in
 `web/src/lib/terminology.tsx`. The screenshots render the real application against
 fictional data in `web/tests/fixtures/showcase.tsx`; they contain no live user data.
+The complete gallery uses `web/tests/fixtures/showcase-gallery.tsx`, covering the
+owner sections, every workspace route and sub-tab, My Bin, and configuration
+dialogs including the multi-step wizards. These are sample interface states, not
+an exhaustive set of every permission, validation, or error state.
+
+The gallery is linked from the landing page and README at
+https://bakes82.github.io/silo-bins/screenshots.html. Its HTML includes every image
+link even without JavaScript. JavaScript adds role filters, search, and a keyboard
+accessible full-size viewer. Images load lazily; mobile viewers can scroll the
+full-size image horizontally to keep UI text readable.
 
 ## Refresh screenshots and validate
 
@@ -17,6 +27,11 @@ With Node 24 and the frontend dependencies installed:
 cd web
 npx playwright install --with-deps chromium
 node tests/capture-showcase.mjs
+node tests/capture-gallery.mjs
+cd ..
+python3 scripts/showcase/build-gallery.py
+cd web
+node tests/check-gallery.mjs
 node tests/check-showcase.mjs --frames-only
 ```
 
@@ -24,6 +39,13 @@ The checks exercise 1440, 768, 390, and 320 pixel layouts, keyboard-operable tab
 terminology switching, reduced motion, and anchor targets. They save page
 screenshots and five promo frames to ignored `dist/showcase-checks/`.
 `CHROMIUM_EXECUTABLE_PATH` can point to an existing Playwright Chromium binary.
+Gallery captures reject unmocked API calls and browser exceptions. The ordered
+capture plan lives in `capture-gallery.mjs`; successful captures produce
+`docs/gallery.json`, which is the source for the static gallery builder. Use
+`GALLERY_ONLY='pattern'` to recapture matching screen IDs without rewriting the
+complete manifest, or `--explore` to inspect available controls without capturing.
+After publishing, `SHOWCASE_URL=https://bakes82.github.io/silo-bins/ node
+tests/check-gallery.mjs` checks the live gallery and all image responses.
 
 Render the 30-second promo from those frames using FFmpeg:
 
