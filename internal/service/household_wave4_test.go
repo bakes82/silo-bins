@@ -1086,6 +1086,36 @@ func TestHH08_HH03_HH09_PlaybackAdmissionFinishItemAndMovieNight(t *testing.T) {
 		t.Fatalf("expected Emma already permitted (permanent grant) and Leo needing title unlock, got %+v", prev.Recipients)
 	}
 
+	// Attempting to start Movie Night on a PG-13 title with unlock_title=false while Leo (PG cap) is selected MUST be rejected!
+	if _, err := svc.CreateMovieNight(ctx, binA.ID, alexHelper, MovieNightCreateInput{
+		MediaItemID:     "movie-pg13",
+		Targets:         []FamilyRoutineTargetInput{{UserID: 2, ProfileID: "p-emma"}, {UserID: 2, ProfileID: "p-leo"}},
+		DurationMinutes: 120,
+		UnlockTitle:     false,
+		IdempotencyKey:  "mvn-key-rating-blocked",
+	}); err == nil || !strings.Contains(err.Error(), "Leo") || strings.Contains(err.Error(), "Emma") || !strings.Contains(err.Error(), "content rating") {
+		t.Fatalf("expected 400 rating-blocked error naming Leo (not Emma) with unlock_title=false, got err=%v", err)
+	}
+	if len(fake.allowCalls) != 0 {
+		t.Fatalf("rejected rating-blocked Movie Night MUST NOT call AllowProfileTitle, calls=%v", fake.allowCalls)
+	}
+
+	// Emma already has a permanent allowance for movie-pg13, so starting for Emma alone with unlock_title=false MUST succeed!
+	mvnPerm, err := svc.CreateMovieNight(ctx, binA.ID, alexHelper, MovieNightCreateInput{
+		MediaItemID:     "movie-pg13",
+		Targets:         []FamilyRoutineTargetInput{{UserID: 2, ProfileID: "p-emma"}},
+		DurationMinutes: 90,
+		UnlockTitle:     false,
+		IdempotencyKey:  "mvn-key-perm-emma",
+	})
+	if err != nil {
+		t.Fatalf("expected CreateMovieNight for permanently-allowed Emma on movie-pg13 to succeed without unlock_title, got %v", err)
+	}
+	if len(fake.allowCalls) != 0 {
+		t.Fatalf("unlock_title=false for permanently-allowed profile MUST NOT call AllowProfileTitle, calls=%v", fake.allowCalls)
+	}
+	_, _ = svc.CancelMovieNight(ctx, binA.ID, mvnPerm.ID, alexHelper)
+
 	// Start Movie Night ONLY for Emma with unlock_title=false (Leo is NOT selected!):
 	mvn1, err := svc.CreateMovieNight(ctx, binA.ID, alexHelper, MovieNightCreateInput{
 		MediaItemID:     "movie-101",

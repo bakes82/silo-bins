@@ -825,8 +825,12 @@ func (s *Service) PreviewMovieNight(ctx context.Context, binID string, viewer Vi
 		// Evaluate title rating & existing allowlist independently of time relaxation!
 		needsUnlock := profileNeedsTitleUnlock(matchedProf, authRating)
 		alreadyPermitted := !needsUnlock
-		if needsUnlock && pid != "" {
-			if allowedSet, supported, lErr := cl.ListProfileAllowedTitles(ctx, member.NumericID(), pid); lErr == nil && supported && allowedSet[authItem.ContentID] {
+		checkProfID := pid
+		if checkProfID == "" && matchedProf != nil {
+			checkProfID = strings.TrimSpace(matchedProf.ID)
+		}
+		if needsUnlock && checkProfID != "" && s.hasScope(ctx, siloclient.ScopeAdminUsersProfiles) {
+			if allowedSet, supported, lErr := cl.ListProfileAllowedTitles(ctx, member.NumericID(), checkProfID); lErr == nil && supported && allowedSet[authItem.ContentID] {
 				alreadyPermitted = true
 				needsUnlock = false
 			}
@@ -949,10 +953,22 @@ func (s *Service) CreateMovieNight(ctx context.Context, binID string, viewer Vie
 		actor = terms.ManagerRole
 	}
 
+	type resolvedMovieNightTarget struct {
+		key         string
+		member      siloclient.AdminUser
+		pid         string
+		matchedProf *siloclient.UserProfile
+		profName    string
+		displayName string
+	}
+
 	profilesByUser := make(map[int][]siloclient.UserProfile)
 	seen := make(map[string]bool, len(in.Targets))
-	recipients := make([]store.MovieNightRecipient, 0, len(in.Targets))
+	resolvedTargets := make([]resolvedMovieNightTarget, 0, len(in.Targets))
+	ratingBlocked := make([]string, 0)
+	canCheckAllowedTitles := s.hasScope(ctx, siloclient.ScopeAdminUsersProfiles)
 
+	// Pass 1: Validate every selected participant BEFORE mutating Silo or granting passes.
 	for _, t := range in.Targets {
 		pid := strings.TrimSpace(t.ProfileID)
 		key := store.PersonTargetKey(t.UserID, pid)
@@ -1007,12 +1023,58 @@ func (s *Service) CreateMovieNight(ctx context.Context, binID string, viewer Vie
 			}
 		}
 
+		// Block starting if any selected participant is restricted by content rating
+		// unless they already have permanent title permission or unlock_title is enabled.
+		if !in.UnlockTitle && profileNeedsTitleUnlock(matchedProf, authRating) {
+			needsUnlock := true
+			checkProfID := pid
+			if checkProfID == "" && matchedProf != nil {
+				checkProfID = strings.TrimSpace(matchedProf.ID)
+			}
+			if checkProfID != "" && canCheckAllowedTitles {
+				if allowedSet, supported, lErr := cl.ListProfileAllowedTitles(ctx, member.NumericID(), checkProfID); lErr == nil && supported && allowedSet[authItem.ContentID] {
+					needsUnlock = false
+				}
+			}
+			if needsUnlock {
+				capLabel := ""
+				if matchedProf != nil && matchedProf.MaxContentRating != nil {
+					capLabel = strings.TrimSpace(*matchedProf.MaxContentRating)
+				}
+				if capLabel != "" {
+					ratingBlocked = append(ratingBlocked, fmt.Sprintf("%s (cap %s)", displayName, capLabel))
+				} else {
+					ratingBlocked = append(ratingBlocked, displayName)
+				}
+			}
+		}
+
+		resolvedTargets = append(resolvedTargets, resolvedMovieNightTarget{
+			key:         key,
+			member:      member,
+			pid:         pid,
+			matchedProf: matchedProf,
+			profName:    profName,
+			displayName: displayName,
+		})
+	}
+
+	if len(ratingBlocked) > 0 {
+		return store.MovieNightEvent{}, errBadRequest(fmt.Sprintf(
+			"%s cannot watch %q (%s) due to profile content rating caps. Remove them or enable temporary title unlock.",
+			formatPeopleList(ratingBlocked), authTitle, authRating,
+		))
+	}
+
+	// Pass 2: Build recipient entries and grant temporary title passes only when opted in.
+	recipients := make([]store.MovieNightRecipient, 0, len(resolvedTargets))
+	for _, rt := range resolvedTargets {
 		rec := store.MovieNightRecipient{
-			UserID:        member.NumericID(),
-			Username:      member.Username,
-			ProfileID:     pid,
-			ProfileName:   profName,
-			DisplayName:   displayName,
+			UserID:        rt.member.NumericID(),
+			Username:      rt.member.Username,
+			ProfileID:     rt.pid,
+			ProfileName:   rt.profName,
+			DisplayName:   rt.displayName,
 			TimeRelaxed:   true,
 			TitleUnlocked: false,
 			Status:        "active",
@@ -1021,13 +1083,13 @@ func (s *Service) CreateMovieNight(ctx context.Context, binID string, viewer Vie
 		// Explicit opt-in ONLY: grant separate title_unlock TimedPass when unlock_title == true.
 		// Reuses createBinTimedPassWithOptionsLocked which preserves PreExistingAllowed (F09)!
 		if in.UnlockTitle {
-			passProfID := pid
-			if passProfID == "" && matchedProf != nil {
-				passProfID = strings.TrimSpace(matchedProf.ID)
+			passProfID := rt.pid
+			if passProfID == "" && rt.matchedProf != nil {
+				passProfID = strings.TrimSpace(rt.matchedProf.ID)
 			}
 			if passProfID != "" {
 				passView, pErr := s.createBinTimedPassWithOptionsLocked(ctx, st, cl, scope, viewer, TimedPassCreateInput{
-					UserID:      member.NumericID(),
+					UserID:      rt.member.NumericID(),
 					ProfileID:   passProfID,
 					Kind:        "title_unlock",
 					Label:       fmt.Sprintf("%s: %s", terms.GroupWatchPass, authTitle),
@@ -1037,7 +1099,7 @@ func (s *Service) CreateMovieNight(ctx context.Context, binID string, viewer Vie
 					TitleName:   authTitle,
 					TitleRating: authRating,
 				}, timedPassCreateOptions{
-					OperationID: fmt.Sprintf("mvn:%s:%s", eventID, key),
+					OperationID: fmt.Sprintf("mvn:%s:%s", eventID, rt.key),
 				})
 				if pErr != nil {
 					rec.Error = pErr.Error()
