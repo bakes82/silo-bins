@@ -4,8 +4,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FRAME_DIR="${ROOT_DIR}/dist/showcase-checks"
 SOUNDTRACK="${1:?Pass the path to the existing promo soundtrack.wav}"
 for i in 0 1 2 3 4; do
-  ffmpeg -hide_banner -loglevel error -y -i "${FRAME_DIR}/scene-${i}.png" \
-    -vf "zoompan=z='min(zoom+0.0001,1.0144)':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=144:s=1280x720:fps=24,format=yuv420p,fade=t=in:st=0:d=0.3,fade=t=out:st=5.65:d=0.35" \
+  # Hold the original frame still: scaling UI screenshots makes small text shimmer.
+  ffmpeg -hide_banner -loglevel error -y -loop 1 -framerate 24 -i "${FRAME_DIR}/scene-${i}.png" -t 6 \
+    -vf "format=yuv420p,fade=t=in:st=0:d=0.3,fade=t=out:st=5.65:d=0.35" \
     -c:v libx264 -preset medium -crf 20 -an "${FRAME_DIR}/segment-${i}.mp4"
 done
 for i in 0 1 2 3 4; do printf "file 'segment-%s.mp4'\n" "$i"; done > "${FRAME_DIR}/segments.txt"

@@ -38,6 +38,9 @@ npm run test:ui
 The final check additionally verifies assets, captions, video duration and actual
 browser playback. The rendered MP4 is H.264/AAC, 1280×720, 24 fps with fast-start
 metadata. `docs/assets/showcase.vtt` and the page transcript describe the scenes.
+All scenes hold still between brief fades. Do not pan, zoom, or rescale the UI
+captures during a shot; moving small interface text makes it shimmer and harder
+to read.
 The initial soundtrack reuses the project's existing synthesized promo music
 from local `promo-video/html-movie/soundtrack.wav`. That local production source is
 not required to serve the site. Supply the original or replacement music when
