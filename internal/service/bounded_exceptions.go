@@ -85,36 +85,13 @@ type MovieNightCreateInput struct {
 	OperationID     string                     `json:"operation_id,omitempty"`
 }
 
-// ratingRank maps common US movie/TV ratings onto a conservative maturity rank
-// so Movie Night preview can indicate whether a child profile's rating cap
-// restricts the selected title.
-func ratingRank(raw string) (int, bool) {
-	switch strings.ToUpper(strings.TrimSpace(raw)) {
-	case "TV-Y", "G", "TV-G":
-		return 1, true
-	case "TV-Y7", "TV-Y7-FV":
-		return 2, true
-	case "PG", "TV-PG":
-		return 3, true
-	case "PG-13", "TV-14":
-		return 4, true
-	case "R", "TV-MA", "NC-17":
-		return 5, true
-	default:
-		return 0, false
-	}
-}
-
+// profileNeedsTitleUnlock reports whether Silo's content-rating ceiling blocks
+// the title for this profile, matching Silo Core's access.RatingAllowed.
 func profileNeedsTitleUnlock(prof *siloclient.UserProfile, titleRating string) bool {
-	if prof == nil || prof.MaxContentRating == nil || strings.TrimSpace(*prof.MaxContentRating) == "" {
+	if prof == nil || prof.MaxContentRating == nil {
 		return false
 	}
-	titleRank, okTitle := ratingRank(titleRating)
-	capRank, okCap := ratingRank(*prof.MaxContentRating)
-	if !okTitle || !okCap {
-		return false
-	}
-	return titleRank > capRank
+	return !contentRatingAllowed(titleRating, *prof.MaxContentRating)
 }
 
 // finishExceptionMatchesPlayer binds both admission and completion to the same
@@ -836,12 +813,18 @@ func (s *Service) PreviewMovieNight(ctx context.Context, binID string, viewer Vi
 			}
 		}
 
+		ratingLabel := authRating
+		if ratingLabel == "" {
+			ratingLabel = "unrated"
+		}
 		titleEffect := "Already within profile content rating"
 		if alreadyPermitted && profileNeedsTitleUnlock(matchedProf, authRating) {
 			titleEffect = fmt.Sprintf("Already permanently permitted on this profile (unchanged when the %s ends)", terms.GroupWatchPass)
 		} else if needsUnlock {
 			if in.UnlockTitle {
-				titleEffect = fmt.Sprintf("Will temporarily unlock %q (%s) until %s", authTitle, authRating, endsLabel)
+				titleEffect = fmt.Sprintf("Will temporarily unlock %q (%s) until %s", authTitle, ratingLabel, endsLabel)
+			} else if authRating == "" {
+				titleEffect = "Unrated title is restricted by profile cap; enable 'Also unlock title' to grant temporary title access"
 			} else {
 				titleEffect = fmt.Sprintf("Rating %s exceeds profile cap; enable 'Also unlock title' to grant temporary title access", authRating)
 			}
@@ -1060,9 +1043,13 @@ func (s *Service) CreateMovieNight(ctx context.Context, binID string, viewer Vie
 	}
 
 	if len(ratingBlocked) > 0 {
+		ratingDesc := authRating
+		if ratingDesc == "" {
+			ratingDesc = "unrated"
+		}
 		return store.MovieNightEvent{}, errBadRequest(fmt.Sprintf(
 			"%s cannot watch %q (%s) due to profile content rating caps. Remove them or enable temporary title unlock.",
-			formatPeopleList(ratingBlocked), authTitle, authRating,
+			formatPeopleList(ratingBlocked), authTitle, ratingDesc,
 		))
 	}
 

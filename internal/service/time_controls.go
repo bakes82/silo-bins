@@ -2124,7 +2124,7 @@ func (s *Service) enforceBinWithData(
 					if ev.rule.EnforcementMode == "transcode_only" {
 						msg = "Peak hours active (Direct Play only) — letting this transcoding title finish."
 					}
-					if err := cl.MessageSession(ctx, sess.SessionID, msg, 0); err == nil {
+					if err := cl.MessageSessionTitled(ctx, sess.SessionID, terms.ManagerRole, msg, 0); err == nil {
 						s.markWarning(gKey)
 						res.WarningsSent++
 						s.dispatchBinWebhookEvent(ctx, scope.bin.ID, WebhookEventTimeWarning, gKey, time.Minute, webhookMessage{
@@ -2195,7 +2195,7 @@ func (s *Service) enforceBinWithData(
 					if ev.rule.EnforcementMode == "transcode_only" {
 						msg = "Transcode watch limit reached — letting this title finish (Direct Play is still allowed)."
 					}
-					if err := cl.MessageSession(ctx, sess.SessionID, msg, 0); err == nil {
+					if err := cl.MessageSessionTitled(ctx, sess.SessionID, terms.ManagerRole, msg, 0); err == nil {
 						s.markWarning(gKey)
 						res.WarningsSent++
 						s.dispatchBinWebhookEvent(ctx, scope.bin.ID, WebhookEventTimeWarning, gKey, time.Minute, webhookMessage{
@@ -2345,7 +2345,7 @@ func (s *Service) evaluateSessionWarnings(
 
 		if lateStart || titleLonger {
 			msg := formatStartHeadsUpMessage(tightestRemSec, reasonKind, ev.sched.ClosesAtLabel, remFileSec, titleLonger, transcodeOnly)
-			if err := cl.MessageSession(ctx, sess.SessionID, msg, 0); err != nil {
+			if err := cl.MessageSessionTitled(ctx, sess.SessionID, s.currentTerms().ManagerRole, msg, 0); err != nil {
 				return false, ""
 			}
 			s.markGreeted(gKey)
@@ -2384,7 +2384,7 @@ func (s *Service) evaluateSessionWarnings(
 	}
 
 	msg := formatMilestoneWarningMessage(tightestRemSec, reasonKind, ev.sched.ClosesAtLabel, transcodeOnly)
-	if err := cl.MessageSession(ctx, sess.SessionID, msg, 0); err != nil {
+	if err := cl.MessageSessionTitled(ctx, sess.SessionID, s.currentTerms().ManagerRole, msg, 0); err != nil {
 		return false, ""
 	}
 	s.markMilestonesFrom(sess.SessionID, ev.rule.ID, reasonKind, milestones, tightestIdx)

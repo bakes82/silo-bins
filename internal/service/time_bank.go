@@ -655,7 +655,8 @@ func (s *Service) RedeemMyBinTimeBank(ctx context.Context, viewer Viewer, in Tim
 			if sessions, _, sessErr := s.listSessionsByScope(ctx, cl); sessErr == nil {
 				s.clearPersonSessionWarnings(viewer.UserID, actingProfileID, sessions)
 				if s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) {
-					msg := fmt.Sprintf("Redeemed +%s from your %s!", formatDurationHM(appliedDelta), s.currentTerms().TimeBank)
+					msgTerms := s.currentTerms()
+					msg := fmt.Sprintf("Redeemed +%s from your %s!", formatDurationHM(appliedDelta), msgTerms.TimeBank)
 					for _, sess := range sessions {
 						if sess.SessionID == "" || sess.NumericUserID() != viewer.UserID {
 							continue
@@ -663,7 +664,7 @@ func (s *Service) RedeemMyBinTimeBank(ctx context.Context, viewer Viewer, in Tim
 						if actingProfileID != "" && strings.TrimSpace(sess.ProfileID) != actingProfileID {
 							continue
 						}
-						_ = cl.MessageSession(ctx, sess.SessionID, msg, viewer.UserID)
+						_ = cl.MessageSessionTitled(ctx, sess.SessionID, msgTerms.ManagerRole, msg, viewer.UserID)
 					}
 				}
 			}
@@ -793,7 +794,8 @@ func (s *Service) RedeemMyBinTimeBank(ctx context.Context, viewer Viewer, in Tim
 		if s.hasScope(ctx, siloclient.ScopeAdminSessionsControl) {
 			if scope, sErr := buildBinScopeFromSnapshot(updatedBin, groups, users); sErr == nil {
 				if sessions, _, sessErr := s.listSessionsByScope(ctx, cl); sessErr == nil {
-					msg := fmt.Sprintf("Redeemed +%s from your %s!", formatDurationHM(appliedDelta), s.currentTerms().TimeBank)
+					msgTerms := s.currentTerms()
+					msg := fmt.Sprintf("Redeemed +%s from your %s!", formatDurationHM(appliedDelta), msgTerms.TimeBank)
 					for _, sess := range sessions {
 						if sess.SessionID == "" || sess.NumericUserID() != viewer.UserID {
 							continue
@@ -803,7 +805,7 @@ func (s *Service) RedeemMyBinTimeBank(ctx context.Context, viewer Viewer, in Tim
 						}
 						if ruleMatchesTarget(updatedRule, scope, sess.NumericUserID(), sess.ProfileID) &&
 							timeRuleMatchesDevice(updatedBin, updatedRule, sess.NumericUserID(), sess.DeviceID, sess.ClientName, sess.DevicePlatform) {
-							_ = cl.MessageSession(ctx, sess.SessionID, msg, viewer.UserID)
+							_ = cl.MessageSessionTitled(ctx, sess.SessionID, msgTerms.ManagerRole, msg, viewer.UserID)
 						}
 					}
 				}

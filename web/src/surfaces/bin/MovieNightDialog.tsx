@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useServerCapabilities } from "@/lib/capabilities";
+import { profileExceedsRatingCap } from "@/lib/contentRating";
 import { useTerms } from "@/lib/terminology";
 import { cn } from "@/lib/utils";
 import type {
@@ -44,40 +45,6 @@ const DURATION_PRESETS = [
   { minutes: 150, label: "2h 30m" },
   { minutes: 180, label: "3h" },
 ] as const;
-
-function ratingRank(raw?: string | null): number | null {
-  switch ((raw ?? "").trim().toUpperCase()) {
-    case "TV-Y":
-    case "G":
-    case "TV-G":
-      return 1;
-    case "TV-Y7":
-    case "TV-Y7-FV":
-      return 2;
-    case "PG":
-    case "TV-PG":
-      return 3;
-    case "PG-13":
-    case "TV-14":
-      return 4;
-    case "R":
-    case "TV-MA":
-    case "NC-17":
-      return 5;
-    default:
-      return null;
-  }
-}
-
-function profileExceedsRatingCap(
-  maxCap?: string | null,
-  titleRating?: string | null,
-): boolean {
-  const capR = ratingRank(maxCap);
-  const titleR = ratingRank(titleRating);
-  if (capR === null || titleR === null) return false;
-  return titleR > capR;
-}
 
 function makeMovieNightKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {

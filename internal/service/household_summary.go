@@ -1074,7 +1074,7 @@ func (s *Service) ExecuteHouseholdQuickAction(
 					if pid != "" && strings.TrimSpace(sess.ProfileID) != pid {
 						continue
 					}
-					_ = cl.MessageSession(ctx, sess.SessionID, toastMsg, viewer.UserID)
+					_ = cl.MessageSessionTitled(ctx, sess.SessionID, s.currentTerms().ManagerRole, toastMsg, viewer.UserID)
 				}
 			}
 		}

@@ -4940,6 +4940,7 @@ func (s *Service) BroadcastBinMessage(ctx context.Context, binID string, viewer 
 		return BinBroadcastResult{}, err
 	}
 
+	terms := s.currentTerms()
 	res := BinBroadcastResult{
 		Recipients: []string{},
 	}
@@ -4957,7 +4958,7 @@ func (s *Service) BroadcastBinMessage(ctx context.Context, binID string, viewer 
 			res.Skipped++
 			continue
 		}
-		if err := cl.MessageSession(ctx, sess.SessionID, msg, viewer.UserID); err != nil {
+		if err := cl.MessageSessionTitled(ctx, sess.SessionID, terms.ManagerRole, msg, viewer.UserID); err != nil {
 			res.Skipped++
 			continue
 		}
