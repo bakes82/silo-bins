@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/bakes82/silo-bins/internal/siloclient"
 	"github.com/bakes82/silo-bins/internal/store"
@@ -956,13 +955,12 @@ func (s *Service) ShareFamilyShelf(
 			if !matched {
 				rows = appendPinnedShelfRow(freshBin.HomeLayout, col)
 			}
-			if pushErr := s.applyHomeRowsToProfile(ctx, st, cl, &localScope, rec.member, rec.prof, rows, colsByID, viewer.UserID); pushErr != nil {
+			if ts, pushErr := s.applyHomeRowsToProfile(ctx, st, cl, &localScope, rec.member, rec.prof, rows, colsByID, viewer.UserID); pushErr != nil {
 				homeErrors[key] = pushErr.Error()
 				homeFailedCount++
 			} else {
 				homePinnedKeys[key] = true
 				homeAppliedCount++
-				ts := now.Format(time.RFC3339)
 				appliedProfiles[key] = ts
 				appliedUsers[uid] = ts
 				if effHome.ScopedLayoutID != "" {

@@ -3578,8 +3578,7 @@ func (s *Service) createMemberWithScope(ctx context.Context, st *store.Store, cl
 				if !(effHome.AutoApply || effHome.ApplyMode == store.HomeApplyModeAlways) {
 					continue
 				}
-				if err := s.applyHomeRowsToProfile(ctx, st, cl, scope, created, prof, effHome.Rows, colByID, viewer.UserID); err == nil {
-					ts := s.now().UTC().Format(time.RFC3339)
+				if ts, err := s.applyHomeRowsToProfile(ctx, st, cl, scope, created, prof, effHome.Rows, colByID, viewer.UserID); err == nil {
 					profKey := fmt.Sprintf("%d:%s", newID, prof.ID)
 					appliedProfiles[profKey] = ts
 					appliedUsers[newID] = ts
@@ -5895,6 +5894,8 @@ func resolveEffectiveHomeLayoutForProfile(scope *binScope, userID int, groupID i
 	return effectiveHomeLayout{}, false
 }
 
+// Empty timestamps explicitly clear completion after a partial application so
+// an older successful push cannot prevent the missing rows from being retried.
 func recordAppliedHomeLayouts(
 	st *store.Store,
 	scope *binScope,
@@ -6502,13 +6503,13 @@ func (s *Service) PushScopedHomeLayout(ctx context.Context, binID, scopeID strin
 	appliedScopedUsers := map[string]map[int]string{}
 	appliedScopedProfiles := map[string]map[string]string{}
 	for _, t := range targets {
-		if err := s.applyHomeRowsToProfile(ctx, st, cl, scope, t.member, t.profile, rows, colByID, viewer.UserID); err != nil {
+		ts, err := s.applyHomeRowsToProfile(ctx, st, cl, scope, t.member, t.profile, rows, colByID, viewer.UserID)
+		if err != nil {
 			res.Failed++
 			res.Errors = append(res.Errors, fmt.Sprintf("%s/%s: %v", t.member.Username, t.profile.Name, err))
 			continue
 		}
 		res.Applied++
-		ts := s.now().UTC().Format(time.RFC3339)
 		uid := t.member.NumericID()
 		profKey := fmt.Sprintf("%d:%s", uid, t.profile.ID)
 		appliedUsers[uid] = ts
@@ -6565,6 +6566,10 @@ func (s *Service) PushHomeLayout(ctx context.Context, binID string, targetUserID
 	return s.pushHomeLayoutWithScope(ctx, st, cl, scope, targetUserID, viewer.UserID, viewer.UserName)
 }
 
+// applyHomeRowsToProfile returns a completion timestamp only when all collection
+// rows targeting this profile have been resolved. An empty timestamp with no
+// error means available rows were applied, but the layout must remain eligible
+// for retry after missing collection permissions or mirrors become available.
 func (s *Service) applyHomeRowsToProfile(
 	ctx context.Context,
 	st *store.Store,
@@ -6575,11 +6580,11 @@ func (s *Service) applyHomeRowsToProfile(
 	rows []store.HomeRowConfig,
 	colByID map[string]store.SharedCollection,
 	actorUserID int,
-) error {
+) (string, error) {
 	uid := m.NumericID()
 	existingSections, err := cl.GetProfileSectionSettings(ctx, uid, prof.ID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	sectionByID := map[string]siloclient.ProfileSectionSetting{}
 	sectionByType := map[string]siloclient.ProfileSectionSetting{}
@@ -6594,6 +6599,7 @@ func (s *Service) applyHomeRowsToProfile(
 
 	overrides := make([]map[string]any, 0, len(rows))
 	usedSectionIDs := map[string]bool{}
+	complete := true
 	for idx, row := range rows {
 		if row.Kind == "bin_collection" && row.BinCollectionID != "" {
 			if !row.Visible {
@@ -6619,6 +6625,9 @@ func (s *Service) applyHomeRowsToProfile(
 					}
 				}
 				userCollectionID = mirror.CollectionID
+				if userCollectionID == "" {
+					complete = false
+				}
 			}
 			if userCollectionID == "" {
 				continue
@@ -6660,7 +6669,13 @@ func (s *Service) applyHomeRowsToProfile(
 		})
 	}
 
-	return cl.ReplaceProfileSectionOverrides(ctx, uid, prof.ID, overrides, listedIDs, actorUserID)
+	if err := cl.ReplaceProfileSectionOverrides(ctx, uid, prof.ID, overrides, listedIDs, actorUserID); err != nil {
+		return "", err
+	}
+	if !complete {
+		return "", nil
+	}
+	return s.now().UTC().Format(time.RFC3339), nil
 }
 
 func (s *Service) pushHomeLayoutWithScope(ctx context.Context, st *store.Store, cl *siloclient.Client, scope *binScope, targetUserID, actorUserID int, actorName string) (HomeLayoutPushResult, error) {
@@ -6697,13 +6712,13 @@ func (s *Service) pushHomeLayoutWithScope(ctx context.Context, st *store.Store, 
 			if !matched {
 				continue
 			}
-			if err := s.applyHomeRowsToProfile(ctx, st, cl, scope, m, prof, eff.Rows, colByID, actorUserID); err != nil {
+			ts, err := s.applyHomeRowsToProfile(ctx, st, cl, scope, m, prof, eff.Rows, colByID, actorUserID)
+			if err != nil {
 				res.Failed++
 				res.Errors = append(res.Errors, fmt.Sprintf("%s/%s: %v", m.Username, prof.Name, err))
 				continue
 			}
 			res.Applied++
-			ts := s.now().UTC().Format(time.RFC3339)
 			profKey := fmt.Sprintf("%d:%s", uid, prof.ID)
 			appliedUsers[uid] = ts
 			appliedProfiles[profKey] = ts
@@ -8212,11 +8227,11 @@ func (s *Service) ApplyMemberHomeLayout(ctx context.Context, viewer Viewer) (Hom
 		colByID[c.ID] = c
 	}
 
-	if err := s.applyHomeRowsToProfile(ctx, st, cl, scope, me, actingProf, eff.Rows, colByID, viewer.UserID); err != nil {
+	ts, err := s.applyHomeRowsToProfile(ctx, st, cl, scope, me, actingProf, eff.Rows, colByID, viewer.UserID)
+	if err != nil {
 		return HomeLayoutPushResult{Failed: 1, Errors: []string{err.Error()}}, err
 	}
 
-	ts := s.now().UTC().Format(time.RFC3339)
 	profKey := fmt.Sprintf("%d:%s", viewer.UserID, actingProf.ID)
 	appliedProfiles := map[string]string{profKey: ts}
 	appliedUsers := map[int]string{viewer.UserID: ts}
@@ -8429,9 +8444,8 @@ func (s *Service) ReconcileAll(ctx context.Context) (ReconcileSummary, error) {
 					if !shouldPush {
 						continue
 					}
-					if err := s.applyHomeRowsToProfile(ctx, st, cl, scope, m, prof, effHome.Rows, colByID, 0); err == nil {
+					if ts, err := s.applyHomeRowsToProfile(ctx, st, cl, scope, m, prof, effHome.Rows, colByID, 0); err == nil {
 						out.HomeLayoutsApplied++
-						ts := s.now().UTC().Format(time.RFC3339)
 						profKey := fmt.Sprintf("%d:%s", uid, prof.ID)
 						batch.appliedProfiles[profKey] = ts
 						batch.appliedUsers[uid] = ts
