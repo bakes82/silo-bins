@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { chromium } from "playwright";
@@ -13,12 +13,6 @@ const base = `http://127.0.0.1:${server.httpServer.address().port}`;
 const browser = await chromium.launch({ ...(process.env.CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH } : {}) });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  for (let i = 0; i < 5; i++) {
-    await page.goto(`${base}/scripts/showcase/promo.html?scene=${i}`);
-    await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].filter(i => i.getAttribute("src")).map(i => i.decode())); });
-    await page.screenshot({ path: `${output}/scene-${i}.png` });
-    if (i === 0) await page.screenshot({ path: `${root}docs/assets/promo-poster.png` });
-  }
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   for (const width of [1440, 768, 390, 320]) {
@@ -53,10 +47,13 @@ try {
     await page.locator("video").evaluate(video => { video.preload = "metadata"; video.load(); });
     await page.waitForFunction(() => document.querySelector("video").readyState >= 1);
     const duration = await page.locator("video").evaluate(video => video.duration);
-    assert.ok(duration >= 29.9 && duration <= 30.1, `Promo duration ${duration}`);
+    const tour = JSON.parse(await readFile(`${root}docs/tour.json`, "utf8"));
+    assert.ok(Math.abs(duration - tour.duration) < 0.1, `Tour duration ${duration}`);
+    await page.getByRole("button", {name: /Almanac/}).click();
+    assert.ok(await page.locator("video").evaluate(video => video.currentTime >= 150));
     await page.locator("video").evaluate(async video => { video.muted = true; await video.play(); });
     await page.waitForFunction(() => document.querySelector("video").currentTime > 0.1);
-    console.log("PASS: all local assets, captions, 30-second video metadata and playback");
+    console.log("PASS: all local assets, captions, chapter seeking, video metadata and playback");
   }
   assert.deepEqual(errors, []);
   console.log("PASS: reduced motion and no browser exceptions");

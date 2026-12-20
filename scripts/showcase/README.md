@@ -1,72 +1,87 @@
 # Public showcase
 
-The GitHub Pages site is the static `docs/` directory, published from `main` at
-https://bakes82.github.io/silo-bins/. It has no runtime dependencies, analytics,
-authentication, or connections to a running Silo installation. `.nojekyll` keeps
-GitHub Pages from transforming the assets.
+The static `docs/` site is published from `main` at
+https://bakes82.github.io/silo-bins/. It has no authentication, analytics, or runtime
+connection to Silo. GitHub Pages serves the images, video, captions, and scripts.
 
-The feature names match the Silo Farm and Generic presets in
-`web/src/lib/terminology.tsx`. The screenshots render the real application against
-fictional data in `web/tests/fixtures/showcase.tsx`; they contain no live user data.
-The complete gallery uses `web/tests/fixtures/showcase-gallery.tsx`, covering the
-owner sections, every workspace route and sub-tab, My Bin, and configuration
-dialogs including the multi-step wizards. These are sample interface states, not
-an exhaustive set of every permission, validation, or error state.
+The gallery contains 80 views captured directly from the running seeded Silo demo,
+plus 189 readable section captures. It includes Owner Setup, every Bin workspace
+route and sub-tab, My Bin, dialogs, and wizard steps. These are examples of the
+interface, not every possible permission, validation, or error state.
 
-The gallery is linked from the landing page and README at
-https://bakes82.github.io/silo-bins/screenshots.html. Its HTML includes every image
-link even without JavaScript. JavaScript adds role filters, search, and a keyboard
-accessible full-size viewer. Images load lazily; mobile viewers can scroll the
-full-size image horizontally to keep UI text readable.
+The demo runs at `http://localhost:8090` in `silo-demo-app`, with PostgreSQL and
+Redis companions. `scripts/seed_demo.py` documents the existing multi-household,
+90-day dataset. The deployed plugin installation used for these captures is 6.
+The capture script reads the real APIs; it does not substitute fixture responses.
+Two expired example passes were renewed through the demo API before this capture.
 
-## Refresh screenshots and validate
+The gallery links each complete page and its separate section images. Long dialogs
+are expanded for the complete image; section images preserve their normal viewport
+and scroll positions. Thumbnails use `object-fit: contain` so they do not hide the
+bottom of the page. The viewer's section selector provides larger, readable views
+of content below the fold. All complete image links also work without JavaScript.
 
-With Node 24 and the frontend dependencies installed:
+## Capture the seeded environment
+
+Use Node 24, the installed frontend dependencies, and Playwright Chromium. Provide
+the demo credentials through the environment; authentication tokens stay in memory.
+The owner account must administer the seeded Bins; the member account should be a
+seeded family member such as Emma. `CHROMIUM_EXECUTABLE_PATH` can select an existing
+Chromium binary. `DEMO_ORIGIN` and `DEMO_INSTALLATION` override the defaults.
 
 ```bash
+# Set DEMO_USER, DEMO_PASSWORD, DEMO_MEMBER_USER, DEMO_MEMBER_PASSWORD locally.
 cd web
-npx playwright install --with-deps chromium
-node tests/capture-showcase.mjs
-node tests/capture-gallery.mjs
+node tests/capture-demo.mjs
 cd ..
 python3 scripts/showcase/build-gallery.py
 cd web
 node tests/check-gallery.mjs
-node tests/check-showcase.mjs --frames-only
 ```
 
-The checks exercise 1440, 768, 390, and 320 pixel layouts, keyboard-operable tabs,
-terminology switching, reduced motion, and anchor targets. They save page
-screenshots and five promo frames to ignored `dist/showcase-checks/`.
-`CHROMIUM_EXECUTABLE_PATH` can point to an existing Playwright Chromium binary.
-Gallery captures reject unmocked API calls and browser exceptions. The ordered
-capture plan lives in `capture-gallery.mjs`; successful captures produce
-`docs/gallery.json`, which is the source for the static gallery builder. Use
-`GALLERY_ONLY='pattern'` to recapture matching screen IDs without rewriting the
-complete manifest, or `--explore` to inspect available controls without capturing.
-After publishing, `SHOWCASE_URL=https://bakes82.github.io/silo-bins/ node
-tests/check-gallery.mjs` checks the live gallery and all image responses.
+The script fails on browser exceptions and failed plugin API responses. It writes
+`docs/gallery.json` and the complete/section PNGs. `GALLERY_ONLY='pattern'` recaptures
+matching IDs and merges them into the manifest. `--explore` lists available controls
+without writing images. The older fixture-based scripts remain available for offline
+UI development; they are not the source of the public showcase.
 
-Render the 30-second promo from those frames using FFmpeg:
+## Render the 3:32 film
+
+The film contains 25 UI shots held still for eight seconds each, plus opening and
+closing cards. It is 1920×1080 at 24 fps, H.264/AAC, with fast-start metadata. There
+are no pans, zooms, animated cursors, transition effects between UI shots, or sound
+effects. Only the opening and closing cards fade. `music.py` creates an original
+instrumental bed; no clicks, whooshes, chimes, or old promo audio are mixed in.
 
 ```bash
-bash scripts/showcase/render-promo.sh /path/to/soundtrack.wav
+cd web
+# A shorter viewport produces readable 1440×720 frames for the 1080p film.
+# GALLERY_ONLY may restrict this pass to the screen IDs in storyboard.json.
+DEMO_VIDEO=1 node tests/capture-demo.mjs
+node tests/render-tour-frames.mjs
+cd ..
+# Requires FFmpeg and Python with NumPy.
+bash scripts/showcase/render-promo.sh
 cd web
 node tests/check-showcase.mjs
-npm run typecheck
-npm run test:ui
 ```
 
-The final check additionally verifies assets, captions, video duration and actual
-browser playback. The rendered MP4 is H.264/AAC, 1280×720, 24 fps with fast-start
-metadata. `docs/assets/showcase.vtt` and the page transcript describe the scenes.
-All scenes hold still between brief fades. Do not pan, zoom, or rescale the UI
-captures during a shot; moving small interface text makes it shimmer and harder
-to read.
-The initial soundtrack reuses the project's existing synthesized promo music
-from local `promo-video/html-movie/soundtrack.wav`. That local production source is
-not required to serve the site. Supply the original or replacement music when
-re-rendering. The self-hosted Plus Jakarta Sans license is beside the font asset.
+`storyboard.json` selects the section used for each shot and defines its caption and
+hold duration. The frame renderer creates `docs/tour.json`, caption/chapter tracks,
+and the poster. Production frames and the WAV stay under ignored
+`dist/showcase-film/`. Refresh the landing page's chapter buttons and duration when
+changing the storyboard. The MP4 URL carries a version query to avoid an old cached
+video after publication.
+
+The checks exercise four viewport sizes, gallery search and role filters, complete
+page/section switching, keyboard controls, focus restoration, no-JavaScript access,
+all image responses, terminology controls, video duration, playback, and chapter
+seeking. To verify the deployed gallery:
+
+```bash
+cd web
+SHOWCASE_URL=https://bakes82.github.io/silo-bins/ node tests/check-gallery.mjs
+```
 
 ## Artwork and prompts
 

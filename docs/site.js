@@ -28,3 +28,14 @@ document.querySelectorAll('[data-terms]').forEach(button => button.addEventListe
   document.querySelectorAll('[data-term]').forEach(item => { item.textContent = vocabulary[preset][item.dataset.term]; });
   document.getElementById('preset-label').textContent = preset === 'farm' ? 'SILO FARM' : 'GENERIC';
 }));
+const film = document.querySelector('video');
+document.querySelectorAll('[data-seek]').forEach(button => button.addEventListener('click', async () => {
+  if (film.readyState < 1) {
+    film.preload = 'metadata';
+    const loaded = new Promise(resolve => film.addEventListener('loadedmetadata', resolve, { once: true }));
+    film.load();
+    await loaded;
+  }
+  film.currentTime = Number(button.dataset.seek);
+  await film.play().catch(() => {});
+}));

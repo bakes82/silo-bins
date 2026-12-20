@@ -31,6 +31,11 @@ try {
     await page.waitForFunction(() => document.getElementById('viewer-image').naturalWidth > 0);
     assert.equal(await page.locator('#image-viewer').evaluate(el => el.open), true);
     const first = await page.locator('#viewer-title').textContent();
+    const section = page.locator('#viewer-section');
+    await section.selectOption('0');
+    assert.ok((await page.locator('#viewer-image').getAttribute('src')).includes('/assets/sections/'));
+    await page.getByRole('button', {name:'Complete page',exact:true}).click();
+    assert.ok((await page.locator('#viewer-image').getAttribute('src')).includes('/assets/screenshots/'));
     await page.keyboard.press('ArrowRight');
     assert.notEqual(await page.locator('#viewer-title').textContent(), first);
     await page.keyboard.press('ArrowLeft');
@@ -48,14 +53,18 @@ try {
   }
   const request = await browser.newContext();
   for (const entry of entries) {
-    const response = await request.request.get(new URL(entry.src, base).href);
-    assert.equal(response.status(), 200, entry.src);
-    assert.ok(response.headers()['content-type'].startsWith('image/png'), entry.src);
-    assert.ok((await response.body()).length > 10000, entry.src);
+    assert.equal(entry.source, 'seeded-demo', entry.id);
+    assert.ok(entry.sections.length, entry.id);
+    for (const src of [entry.src, ...entry.sections.map(section=>section.src)]) {
+      const response = await request.request.get(new URL(src, base).href);
+      assert.equal(response.status(), 200, src);
+      assert.ok(response.headers()['content-type'].startsWith('image/png'), src);
+      assert.ok((await response.body()).length > 10000, src);
+    }
   }
   const noJS = await browser.newPage({ javaScriptEnabled: false });
   await noJS.goto(`${base}screenshots.html`);
   assert.equal(await noJS.locator('.gallery-card:visible').count(), entries.length);
   assert.ok(await noJS.locator('.gallery-card').first().getAttribute('href'));
-  console.log(`Gallery passed: ${entries.length} images, 4 viewport sizes, filters, search, keyboard viewer, focus restoration, and no-JavaScript access. ${base}`);
+  console.log(`Gallery passed: ${entries.length} seeded demo views, ${entries.reduce((n,entry)=>n+entry.sections.length,0)} readable sections, 4 viewport sizes, filters, search, section switching, keyboard viewer, focus restoration, and no-JavaScript access. ${base}`);
 } finally { await browser.close(); await server?.close(); }

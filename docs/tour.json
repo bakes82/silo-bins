@@ -1,0 +1,251 @@
+{
+  "duration": 212,
+  "resolution": [
+    1920,
+    1080
+  ],
+  "music": "Original instrumental background music; no sound effects or voiceover",
+  "scenes": [
+    {
+      "kind": "intro",
+      "title": "Your server.\nTheir space.",
+      "caption": "A tour of Silo Bins, captured from a running demo with seeded households and viewing history.",
+      "duration": 6,
+      "start": 0,
+      "end": 6
+    },
+    {
+      "id": "owner-bins",
+      "part": "last",
+      "title": "Three households. Separate ceilings.",
+      "caption": "Owner setup · Each Bin has its own members, capacity, and delegated controls.",
+      "duration": 8,
+      "start": 6,
+      "end": 14
+    },
+    {
+      "id": "owner-radar",
+      "part": 1,
+      "title": "See what your households are asking for.",
+      "caption": "Demand Radar · Requests across Bins, with seeded movie and series examples.",
+      "duration": 8,
+      "start": 14,
+      "end": 22
+    },
+    {
+      "id": "owner-radar",
+      "part": "last",
+      "title": "Know which household needs more room.",
+      "caption": "Capacity Radar · Compare account usage, stream peaks, and upgrade recommendations.",
+      "duration": 8,
+      "start": 22,
+      "end": 30
+    },
+    {
+      "id": "bin-capabilities",
+      "part": 1,
+      "title": "Decide what each Bin Steward can manage.",
+      "caption": "Bin capabilities · Bays, Crates, Home screens, playback controls, and request moderation.",
+      "duration": 8,
+      "start": 30,
+      "end": 38
+    },
+    {
+      "id": "overview",
+      "part": 1,
+      "title": "A household dashboard, built around people.",
+      "caption": "Home · Viewing status and quick actions for individual accounts and profiles.",
+      "duration": 8,
+      "start": 38,
+      "end": 46
+    },
+    {
+      "id": "members",
+      "part": 2,
+      "title": "Keep account access and limits in one place.",
+      "caption": "Members · Seeded family accounts with stream limits, priorities, and profile tools.",
+      "duration": 8,
+      "start": 46,
+      "end": 54
+    },
+    {
+      "id": "bays",
+      "part": "last",
+      "title": "A smaller space for the kids.",
+      "caption": "Bays · Nested groups inherit the boundaries of their parent Bin.",
+      "duration": 8,
+      "start": 54,
+      "end": 62
+    },
+    {
+      "id": "calendar",
+      "part": 2,
+      "title": "See the whole week's Gate Hours.",
+      "caption": "Week Calendar · School-night routines and viewing windows in one schedule.",
+      "duration": 8,
+      "start": 62,
+      "end": 70
+    },
+    {
+      "id": "calendar",
+      "part": "last",
+      "title": "Keep the school-night finish in sight.",
+      "caption": "Gate Hours · The lower calendar shows when each viewing window closes.",
+      "duration": 8,
+      "start": 70,
+      "end": 78
+    },
+    {
+      "id": "rule-step-2",
+      "part": 1,
+      "title": "Choose which screens a rule applies to.",
+      "caption": "Device rules · Target phones, tablets, TVs, browsers, or specific device names.",
+      "duration": 8,
+      "start": 78,
+      "end": 86
+    },
+    {
+      "id": "rule-step-3",
+      "part": "last",
+      "title": "Set viewing budgets as well as hours.",
+      "caption": "Schedule & Limits · Daily, weekend, and weekly allowances with clear boundaries.",
+      "duration": 8,
+      "start": 86,
+      "end": 94
+    },
+    {
+      "id": "time-reserve",
+      "part": 2,
+      "title": "Saved time, visible to the household.",
+      "caption": "Time Reserve · Seeded balances and transaction history for household members.",
+      "duration": 8,
+      "start": 94,
+      "end": 102
+    },
+    {
+      "id": "bank-reward",
+      "part": 1,
+      "title": "Make room for a small reward.",
+      "caption": "Reward Time Reserve · Pick a member, add minutes, and leave a note.",
+      "duration": 8,
+      "start": 102,
+      "end": 110
+    },
+    {
+      "id": "group-gate-pass",
+      "part": "last",
+      "title": "One movie. Chosen profiles. A clear end time.",
+      "caption": "Group Gate Pass · Preview Jurassic Park for Lucas and Mia before granting access.",
+      "duration": 8,
+      "start": 110,
+      "end": 118
+    },
+    {
+      "id": "requests-media",
+      "part": 2,
+      "title": "Requests with real context.",
+      "caption": "Dispatch Queue · Review seeded movie and series requests, with approval and decline controls.",
+      "duration": 8,
+      "start": 118,
+      "end": 126
+    },
+    {
+      "id": "request-rule-step-4",
+      "part": 1,
+      "title": "Review the rule before it starts deciding.",
+      "caption": "Automatic request rules · See the audience, limits, and content filters in plain language.",
+      "duration": 8,
+      "start": 126,
+      "end": 134
+    },
+    {
+      "id": "collections",
+      "part": "last",
+      "title": "Share a Crate of family favorites.",
+      "caption": "Crates · Sci-Fi Classics, Kids & Family Favorites, and curated picks from household members.",
+      "duration": 8,
+      "start": 134,
+      "end": 142
+    },
+    {
+      "id": "home",
+      "part": "last",
+      "title": "Shape the Home screen for each audience.",
+      "caption": "Home layouts · Default rows, scoped overrides, and scheduled layouts.",
+      "duration": 8,
+      "start": 142,
+      "end": 150
+    },
+    {
+      "id": "viewing",
+      "part": 2,
+      "title": "Understand how the household watches.",
+      "caption": "Viewing Almanac · Watch-time breakdowns and viewing patterns from seeded playback history.",
+      "duration": 8,
+      "start": 150,
+      "end": 158
+    },
+    {
+      "id": "bandwidth",
+      "part": 3,
+      "title": "Look beyond the headline numbers.",
+      "caption": "Health & Bandwidth · Remote playback, buffering, pauses, and early drop-offs.",
+      "duration": 8,
+      "start": 158,
+      "end": 166
+    },
+    {
+      "id": "rewind",
+      "part": 3,
+      "title": "Give the viewing history a little personality.",
+      "caption": "Rewind & Records · Household records, member highlights, and back-to-back episode binges.",
+      "duration": 8,
+      "start": 166,
+      "end": 174
+    },
+    {
+      "id": "my-bin",
+      "part": 1,
+      "title": "A useful home for every member.",
+      "caption": "My Bin · Viewing status, time requests, title passes, rewards, and Fresh Harvest.",
+      "duration": 8,
+      "start": 174,
+      "end": 182
+    },
+    {
+      "id": "my-library",
+      "part": "last",
+      "title": "Let members see their own corner of Silo.",
+      "caption": "My Almanac & Crates · Personal viewing highlights, shared collections, and Home layout controls.",
+      "duration": 8,
+      "start": 182,
+      "end": 190
+    },
+    {
+      "id": "webhook-digest",
+      "part": 1,
+      "title": "Keep the household in the loop.",
+      "caption": "Webhooks · Route selected alerts and configure a weekly viewing digest.",
+      "duration": 8,
+      "start": 190,
+      "end": 198
+    },
+    {
+      "id": "owner-health",
+      "part": 2,
+      "title": "Keep the installation's health in view.",
+      "caption": "Owner health · API key scopes, background work, maintenance notices, and support reports.",
+      "duration": 8,
+      "start": 198,
+      "end": 206
+    },
+    {
+      "kind": "outro",
+      "title": "Delegate the household.\nKeep the keys.",
+      "caption": "Explore every screen at bakes82.github.io/silo-bins/screenshots.html",
+      "duration": 6,
+      "start": 206,
+      "end": 212
+    }
+  ]
+}

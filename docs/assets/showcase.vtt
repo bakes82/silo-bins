@@ -1,25 +1,82 @@
 WEBVTT
 
-00:00.000 --> 00:06.000
-[Gentle instrumental music]
-Your server. Their space.
-Give every household its own corner of Silo.
+00:00:00.000 --> 00:00:06.000
+A tour of Silo Bins, captured from a running demo with seeded households and viewing history.
 
-00:06.000 --> 00:12.000
-Bins and Bays. Bin Stewards and Bin Helpers
-handle the everyday within the boundaries you set.
+00:00:06.000 --> 00:00:14.000
+Owner setup · Each Bin has its own members, capacity, and delegated controls.
 
-00:12.000 --> 00:18.000
-Gate Hours and Group Gate Pass.
-Set the routine. Choose the profiles.
-Make tonight a little different.
+00:00:14.000 --> 00:00:22.000
+Demand Radar · Requests across Bins, with seeded movie and series examples.
 
-00:18.000 --> 00:24.000
-Crates. Fresh Harvest. Time Reserve.
-Share discoveries, find new arrivals,
-and reward an extra effort.
+00:00:22.000 --> 00:00:30.000
+Capacity Radar · Compare account usage, stream peaks, and upgrade recommendations.
 
-00:24.000 --> 00:30.000
-Almanac. Bin Ledger. Town Crier.
-Delegate the household. Keep the keys.
-bakes82.github.io/silo-bins
+00:00:30.000 --> 00:00:38.000
+Bin capabilities · Bays, Crates, Home screens, playback controls, and request moderation.
+
+00:00:38.000 --> 00:00:46.000
+Home · Viewing status and quick actions for individual accounts and profiles.
+
+00:00:46.000 --> 00:00:54.000
+Members · Seeded family accounts with stream limits, priorities, and profile tools.
+
+00:00:54.000 --> 00:01:02.000
+Bays · Nested groups inherit the boundaries of their parent Bin.
+
+00:01:02.000 --> 00:01:10.000
+Week Calendar · School-night routines and viewing windows in one schedule.
+
+00:01:10.000 --> 00:01:18.000
+Gate Hours · The lower calendar shows when each viewing window closes.
+
+00:01:18.000 --> 00:01:26.000
+Device rules · Target phones, tablets, TVs, browsers, or specific device names.
+
+00:01:26.000 --> 00:01:34.000
+Schedule & Limits · Daily, weekend, and weekly allowances with clear boundaries.
+
+00:01:34.000 --> 00:01:42.000
+Time Reserve · Seeded balances and transaction history for household members.
+
+00:01:42.000 --> 00:01:50.000
+Reward Time Reserve · Pick a member, add minutes, and leave a note.
+
+00:01:50.000 --> 00:01:58.000
+Group Gate Pass · Preview Jurassic Park for Lucas and Mia before granting access.
+
+00:01:58.000 --> 00:02:06.000
+Dispatch Queue · Review seeded movie and series requests, with approval and decline controls.
+
+00:02:06.000 --> 00:02:14.000
+Automatic request rules · See the audience, limits, and content filters in plain language.
+
+00:02:14.000 --> 00:02:22.000
+Crates · Sci-Fi Classics, Kids & Family Favorites, and curated picks from household members.
+
+00:02:22.000 --> 00:02:30.000
+Home layouts · Default rows, scoped overrides, and scheduled layouts.
+
+00:02:30.000 --> 00:02:38.000
+Viewing Almanac · Watch-time breakdowns and viewing patterns from seeded playback history.
+
+00:02:38.000 --> 00:02:46.000
+Health & Bandwidth · Remote playback, buffering, pauses, and early drop-offs.
+
+00:02:46.000 --> 00:02:54.000
+Rewind & Records · Household records, member highlights, and back-to-back episode binges.
+
+00:02:54.000 --> 00:03:02.000
+My Bin · Viewing status, time requests, title passes, rewards, and Fresh Harvest.
+
+00:03:02.000 --> 00:03:10.000
+My Almanac & Crates · Personal viewing highlights, shared collections, and Home layout controls.
+
+00:03:10.000 --> 00:03:18.000
+Webhooks · Route selected alerts and configure a weekly viewing digest.
+
+00:03:18.000 --> 00:03:26.000
+Owner health · API key scopes, background work, maintenance notices, and support reports.
+
+00:03:26.000 --> 00:03:32.000
+Explore every screen at bakes82.github.io/silo-bins/screenshots.html

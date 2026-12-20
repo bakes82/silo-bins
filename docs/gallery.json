@@ -3,480 +3,1665 @@
     "id": "owner-bins",
     "title": "Configured Bins",
     "category": "Owner",
-    "src": "assets/screenshots/owner-bins.png"
+    "src": "assets/screenshots/owner-bins.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/owner-bins-1.png",
+        "label": "Configured Bins — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/owner-bins-2.png",
+        "label": "Configured Bins — section 2 of 2",
+        "offset": 189
+      }
+    ]
   },
   {
     "id": "owner-audit",
     "title": "Owner audit log",
     "category": "Owner",
-    "src": "assets/screenshots/owner-audit.png"
+    "src": "assets/screenshots/owner-audit.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/owner-audit-1.png",
+        "label": "Owner audit log — section 1 of 4",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/owner-audit-2.png",
+        "label": "Owner audit log — section 2 of 4",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/owner-audit-3.png",
+        "label": "Owner audit log — section 3 of 4",
+        "offset": 1700
+      },
+      {
+        "src": "assets/sections/owner-audit-4.png",
+        "label": "Owner audit log — section 4 of 4",
+        "offset": 1862
+      }
+    ]
   },
   {
     "id": "overview",
     "title": "Household Home",
     "category": "Workspace",
-    "src": "assets/screenshots/overview.png"
+    "src": "assets/screenshots/overview.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/overview-1.png",
+        "label": "Household Home — section 1 of 4",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/overview-2.png",
+        "label": "Household Home — section 2 of 4",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/overview-3.png",
+        "label": "Household Home — section 3 of 4",
+        "offset": 1700
+      },
+      {
+        "src": "assets/sections/overview-4.png",
+        "label": "Household Home — section 4 of 4",
+        "offset": 1826
+      }
+    ]
   },
   {
     "id": "requests",
     "title": "Dispatch Queue",
     "category": "Workspace",
-    "src": "assets/screenshots/requests.png"
+    "src": "assets/screenshots/requests.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/requests-1.png",
+        "label": "Dispatch Queue",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "members",
     "title": "Members",
     "category": "Workspace",
-    "src": "assets/screenshots/members.png"
+    "src": "assets/screenshots/members.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/members-1.png",
+        "label": "Members — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/members-2.png",
+        "label": "Members — section 2 of 2",
+        "offset": 582
+      }
+    ]
   },
   {
     "id": "time-controls",
     "title": "Gate Hours",
     "category": "Workspace",
-    "src": "assets/screenshots/time-controls.png"
+    "src": "assets/screenshots/time-controls.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/time-controls-1.png",
+        "label": "Gate Hours — section 1 of 3",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/time-controls-2.png",
+        "label": "Gate Hours — section 2 of 3",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/time-controls-3.png",
+        "label": "Gate Hours — section 3 of 3",
+        "offset": 1174
+      }
+    ]
   },
   {
     "id": "passes",
     "title": "Gate Passes",
     "category": "Workspace",
-    "src": "assets/screenshots/passes.png"
+    "src": "assets/screenshots/passes.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/passes-1.png",
+        "label": "Gate Passes — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/passes-2.png",
+        "label": "Gate Passes — section 2 of 2",
+        "offset": 53
+      }
+    ]
   },
   {
     "id": "invites",
     "title": "Invites & Setup",
     "category": "Workspace",
-    "src": "assets/screenshots/invites.png"
+    "src": "assets/screenshots/invites.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/invites-1.png",
+        "label": "Invites & Setup — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/invites-2.png",
+        "label": "Invites & Setup — section 2 of 2",
+        "offset": 336
+      }
+    ]
   },
   {
     "id": "collections",
     "title": "Crates",
     "category": "Workspace",
-    "src": "assets/screenshots/collections.png"
+    "src": "assets/screenshots/collections.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/collections-1.png",
+        "label": "Crates — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/collections-2.png",
+        "label": "Crates — section 2 of 2",
+        "offset": 139
+      }
+    ]
   },
   {
     "id": "home",
     "title": "Home Screen",
     "category": "Workspace",
-    "src": "assets/screenshots/home.png"
+    "src": "assets/screenshots/home.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/home-1.png",
+        "label": "Home Screen — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/home-2.png",
+        "label": "Home Screen — section 2 of 2",
+        "offset": 481
+      }
+    ]
   },
   {
     "id": "insights",
     "title": "Bin Ledger",
     "category": "Workspace",
-    "src": "assets/screenshots/insights.png"
+    "src": "assets/screenshots/insights.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/insights-1.png",
+        "label": "Bin Ledger — section 1 of 4",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/insights-2.png",
+        "label": "Bin Ledger — section 2 of 4",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/insights-3.png",
+        "label": "Bin Ledger — section 3 of 4",
+        "offset": 1700
+      },
+      {
+        "src": "assets/sections/insights-4.png",
+        "label": "Bin Ledger — section 4 of 4",
+        "offset": 2231
+      }
+    ]
   },
   {
     "id": "webhooks",
     "title": "Town Crier & Webhooks",
     "category": "Workspace",
-    "src": "assets/screenshots/webhooks.png"
+    "src": "assets/screenshots/webhooks.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/webhooks-1.png",
+        "label": "Town Crier & Webhooks — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/webhooks-2.png",
+        "label": "Town Crier & Webhooks — section 2 of 2",
+        "offset": 394
+      }
+    ]
   },
   {
     "id": "my-bin",
     "title": "My Bin",
     "category": "Member",
-    "src": "assets/screenshots/my-bin.png"
+    "src": "assets/screenshots/my-bin.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/my-bin-1.png",
+        "label": "My Bin — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/my-bin-2.png",
+        "label": "My Bin — section 2 of 2",
+        "offset": 234
+      }
+    ]
   },
   {
     "id": "owner-radar",
     "title": "Demand & Capacity Radar",
     "category": "Owner",
-    "src": "assets/screenshots/owner-radar.png"
+    "src": "assets/screenshots/owner-radar.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/owner-radar-1.png",
+        "label": "Demand & Capacity Radar — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/owner-radar-2.png",
+        "label": "Demand & Capacity Radar — section 2 of 2",
+        "offset": 487
+      }
+    ]
   },
   {
     "id": "owner-templates",
     "title": "Bin templates",
     "category": "Owner",
-    "src": "assets/screenshots/owner-templates.png"
+    "src": "assets/screenshots/owner-templates.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/owner-templates-1.png",
+        "label": "Bin templates",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "owner-health",
     "title": "Service Health & Notices",
     "category": "Owner",
-    "src": "assets/screenshots/owner-health.png"
+    "src": "assets/screenshots/owner-health.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/owner-health-1.png",
+        "label": "Service Health & Notices — section 1 of 3",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/owner-health-2.png",
+        "label": "Service Health & Notices — section 2 of 3",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/owner-health-3.png",
+        "label": "Service Health & Notices — section 3 of 3",
+        "offset": 1388
+      }
+    ]
   },
   {
     "id": "owner-terminology",
     "title": "Terminology",
     "category": "Owner",
-    "src": "assets/screenshots/owner-terminology.png"
+    "src": "assets/screenshots/owner-terminology.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/owner-terminology-1.png",
+        "label": "Terminology — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/owner-terminology-2.png",
+        "label": "Terminology — section 2 of 2",
+        "offset": 329
+      }
+    ]
   },
   {
     "id": "create-bin",
     "title": "Create a Bin",
     "category": "Owner",
-    "src": "assets/screenshots/create-bin.png"
+    "src": "assets/screenshots/create-bin.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/create-bin-1.png",
+        "label": "Create a Bin",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "create-template",
     "title": "Create a Bin template",
     "category": "Owner",
-    "src": "assets/screenshots/create-template.png"
+    "src": "assets/screenshots/create-template.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/create-template-1.png",
+        "label": "Create a Bin template",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "diagnostics",
     "title": "Flow Ceiling & Diagnostics",
     "category": "Workspace",
-    "src": "assets/screenshots/diagnostics.png"
+    "src": "assets/screenshots/diagnostics.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/diagnostics-1.png",
+        "label": "Flow Ceiling & Diagnostics — section 1 of 6",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/diagnostics-2.png",
+        "label": "Flow Ceiling & Diagnostics — section 2 of 6",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/diagnostics-3.png",
+        "label": "Flow Ceiling & Diagnostics — section 3 of 6",
+        "offset": 1700
+      },
+      {
+        "src": "assets/sections/diagnostics-4.png",
+        "label": "Flow Ceiling & Diagnostics — section 4 of 6",
+        "offset": 2550
+      },
+      {
+        "src": "assets/sections/diagnostics-5.png",
+        "label": "Flow Ceiling & Diagnostics — section 5 of 6",
+        "offset": 3400
+      },
+      {
+        "src": "assets/sections/diagnostics-6.png",
+        "label": "Flow Ceiling & Diagnostics — section 6 of 6",
+        "offset": 3428
+      }
+    ]
   },
   {
     "id": "town-crier",
     "title": "Town Crier message",
     "category": "Workspace",
-    "src": "assets/screenshots/town-crier.png"
+    "src": "assets/screenshots/town-crier.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/town-crier-1.png",
+        "label": "Town Crier message",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "group-gate-pass",
     "title": "Group Gate Pass",
     "category": "Workspace",
-    "src": "assets/screenshots/group-gate-pass.png"
+    "src": "assets/screenshots/group-gate-pass.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/group-gate-pass-1.png",
+        "label": "Group Gate Pass — section 1 of 3",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/group-gate-pass-2.png",
+        "label": "Group Gate Pass — section 2 of 3",
+        "offset": 121
+      },
+      {
+        "src": "assets/sections/group-gate-pass-3.png",
+        "label": "Group Gate Pass — section 3 of 3",
+        "offset": 126
+      }
+    ]
   },
   {
     "id": "pause-profile",
     "title": "Pause a profile",
     "category": "Workspace",
-    "src": "assets/screenshots/pause-profile.png"
+    "src": "assets/screenshots/pause-profile.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/pause-profile-1.png",
+        "label": "Pause a profile",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "requests-asks",
     "title": "Time & Title Asks",
     "category": "Workspace",
-    "src": "assets/screenshots/requests-asks.png"
+    "src": "assets/screenshots/requests-asks.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/requests-asks-1.png",
+        "label": "Time & Title Asks",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "requests-media",
     "title": "Media Requests",
     "category": "Workspace",
-    "src": "assets/screenshots/requests-media.png"
+    "src": "assets/screenshots/requests-media.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/requests-media-1.png",
+        "label": "Media Requests",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "request-rules",
     "title": "Automatic request rules",
     "category": "Workspace",
-    "src": "assets/screenshots/request-rules.png"
+    "src": "assets/screenshots/request-rules.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/request-rules-1.png",
+        "label": "Automatic request rules",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "create-request-rule",
     "title": "Create an automatic request rule",
     "category": "Workspace",
-    "src": "assets/screenshots/create-request-rule.png"
+    "src": "assets/screenshots/create-request-rule.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/create-request-rule-1.png",
+        "label": "Create an automatic request rule",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "bays",
     "title": "Bays",
     "category": "Workspace",
-    "src": "assets/screenshots/bays.png"
+    "src": "assets/screenshots/bays.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/bays-1.png",
+        "label": "Bays — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/bays-2.png",
+        "label": "Bays — section 2 of 2",
+        "offset": 196
+      }
+    ]
   },
   {
     "id": "stewards",
     "title": "Bin Steward & Bin Helpers",
     "category": "Workspace",
-    "src": "assets/screenshots/stewards.png"
+    "src": "assets/screenshots/stewards.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/stewards-1.png",
+        "label": "Bin Steward & Bin Helpers — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/stewards-2.png",
+        "label": "Bin Steward & Bin Helpers — section 2 of 2",
+        "offset": 135
+      }
+    ]
   },
   {
     "id": "devices",
     "title": "Household devices",
     "category": "Workspace",
-    "src": "assets/screenshots/devices.png"
+    "src": "assets/screenshots/devices.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/devices-1.png",
+        "label": "Household devices — section 1 of 3",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/devices-2.png",
+        "label": "Household devices — section 2 of 3",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/devices-3.png",
+        "label": "Household devices — section 3 of 3",
+        "offset": 1251
+      }
+    ]
   },
   {
     "id": "add-member",
     "title": "Add a member",
     "category": "Workspace",
-    "src": "assets/screenshots/add-member.png"
+    "src": "assets/screenshots/add-member.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/add-member-1.png",
+        "label": "Add a member — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/add-member-2.png",
+        "label": "Add a member — section 2 of 2",
+        "offset": 165
+      }
+    ]
   },
   {
     "id": "edit-member",
     "title": "Member settings",
     "category": "Workspace",
-    "src": "assets/screenshots/edit-member.png"
+    "src": "assets/screenshots/edit-member.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/edit-member-1.png",
+        "label": "Member settings — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/edit-member-2.png",
+        "label": "Member settings — section 2 of 2",
+        "offset": 64
+      }
+    ]
   },
   {
     "id": "profiles",
     "title": "Profiles & PIN",
     "category": "Workspace",
-    "src": "assets/screenshots/profiles.png"
+    "src": "assets/screenshots/profiles.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/profiles-1.png",
+        "label": "Profiles & PIN",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "login-sessions",
     "title": "Devices & Sign Out",
     "category": "Workspace",
-    "src": "assets/screenshots/login-sessions.png"
+    "src": "assets/screenshots/login-sessions.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/login-sessions-1.png",
+        "label": "Devices & Sign Out — section 1 of 12",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/login-sessions-2.png",
+        "label": "Devices & Sign Out — section 2 of 12",
+        "offset": 270
+      },
+      {
+        "src": "assets/sections/login-sessions-3.png",
+        "label": "Devices & Sign Out — section 3 of 12",
+        "offset": 541
+      },
+      {
+        "src": "assets/sections/login-sessions-4.png",
+        "label": "Devices & Sign Out — section 4 of 12",
+        "offset": 811
+      },
+      {
+        "src": "assets/sections/login-sessions-5.png",
+        "label": "Devices & Sign Out — section 5 of 12",
+        "offset": 1081
+      },
+      {
+        "src": "assets/sections/login-sessions-6.png",
+        "label": "Devices & Sign Out — section 6 of 12",
+        "offset": 1352
+      },
+      {
+        "src": "assets/sections/login-sessions-7.png",
+        "label": "Devices & Sign Out — section 7 of 12",
+        "offset": 1622
+      },
+      {
+        "src": "assets/sections/login-sessions-8.png",
+        "label": "Devices & Sign Out — section 8 of 12",
+        "offset": 1892
+      },
+      {
+        "src": "assets/sections/login-sessions-9.png",
+        "label": "Devices & Sign Out — section 9 of 12",
+        "offset": 2162
+      },
+      {
+        "src": "assets/sections/login-sessions-10.png",
+        "label": "Devices & Sign Out — section 10 of 12",
+        "offset": 2433
+      },
+      {
+        "src": "assets/sections/login-sessions-11.png",
+        "label": "Devices & Sign Out — section 11 of 12",
+        "offset": 2703
+      },
+      {
+        "src": "assets/sections/login-sessions-12.png",
+        "label": "Devices & Sign Out — section 12 of 12",
+        "offset": 2871
+      }
+    ]
   },
   {
     "id": "guest-pass",
     "title": "QR Guest Pass",
     "category": "Workspace",
-    "src": "assets/screenshots/guest-pass.png"
+    "src": "assets/screenshots/guest-pass.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/guest-pass-1.png",
+        "label": "QR Guest Pass",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "create-bay",
     "title": "Create a Bay",
     "category": "Workspace",
-    "src": "assets/screenshots/create-bay.png"
+    "src": "assets/screenshots/create-bay.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/create-bay-1.png",
+        "label": "Create a Bay",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "calendar",
     "title": "Gate Hours week calendar",
     "category": "Workspace",
-    "src": "assets/screenshots/calendar.png"
+    "src": "assets/screenshots/calendar.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/calendar-1.png",
+        "label": "Gate Hours week calendar — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/calendar-2.png",
+        "label": "Gate Hours week calendar — section 2 of 2",
+        "offset": 634
+      }
+    ]
   },
   {
     "id": "time-reserve",
     "title": "Time Reserve",
     "category": "Workspace",
-    "src": "assets/screenshots/time-reserve.png"
+    "src": "assets/screenshots/time-reserve.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/time-reserve-1.png",
+        "label": "Time Reserve — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/time-reserve-2.png",
+        "label": "Time Reserve — section 2 of 2",
+        "offset": 791
+      }
+    ]
   },
   {
     "id": "schedule",
     "title": "Set up a family schedule",
     "category": "Workspace",
-    "src": "assets/screenshots/schedule.png"
+    "src": "assets/screenshots/schedule.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/schedule-1.png",
+        "label": "Set up a family schedule — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/schedule-2.png",
+        "label": "Set up a family schedule — section 2 of 2",
+        "offset": 412
+      }
+    ]
   },
   {
     "id": "advanced-rule",
     "title": "Advanced Gate Hours rule",
     "category": "Workspace",
-    "src": "assets/screenshots/advanced-rule.png"
+    "src": "assets/screenshots/advanced-rule.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/advanced-rule-1.png",
+        "label": "Advanced Gate Hours rule — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/advanced-rule-2.png",
+        "label": "Advanced Gate Hours rule — section 2 of 2",
+        "offset": 157
+      }
+    ]
   },
   {
     "id": "gate-exception",
     "title": "Open-Gate Exception",
     "category": "Workspace",
-    "src": "assets/screenshots/gate-exception.png"
+    "src": "assets/screenshots/gate-exception.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/gate-exception-1.png",
+        "label": "Open-Gate Exception — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/gate-exception-2.png",
+        "label": "Open-Gate Exception — section 2 of 2",
+        "offset": 110
+      }
+    ]
   },
   {
     "id": "watch-log",
     "title": "Watch Log",
     "category": "Workspace",
-    "src": "assets/screenshots/watch-log.png"
+    "src": "assets/screenshots/watch-log.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/watch-log-1.png",
+        "label": "Watch Log — section 1 of 5",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/watch-log-2.png",
+        "label": "Watch Log — section 2 of 5",
+        "offset": 746
+      },
+      {
+        "src": "assets/sections/watch-log-3.png",
+        "label": "Watch Log — section 3 of 5",
+        "offset": 1493
+      },
+      {
+        "src": "assets/sections/watch-log-4.png",
+        "label": "Watch Log — section 4 of 5",
+        "offset": 2239
+      },
+      {
+        "src": "assets/sections/watch-log-5.png",
+        "label": "Watch Log — section 5 of 5",
+        "offset": 2839
+      }
+    ]
   },
   {
     "id": "adjust-time",
     "title": "Adjust watch time",
     "category": "Workspace",
-    "src": "assets/screenshots/adjust-time.png"
+    "src": "assets/screenshots/adjust-time.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/adjust-time-1.png",
+        "label": "Adjust watch time",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "grant-pass",
     "title": "Grant a Gate Pass",
     "category": "Workspace",
-    "src": "assets/screenshots/grant-pass.png"
+    "src": "assets/screenshots/grant-pass.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/grant-pass-1.png",
+        "label": "Grant a Gate Pass",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "welcome",
     "title": "Welcome & Guidelines",
     "category": "Workspace",
-    "src": "assets/screenshots/welcome.png"
+    "src": "assets/screenshots/welcome.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/welcome-1.png",
+        "label": "Welcome & Guidelines — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/welcome-2.png",
+        "label": "Welcome & Guidelines — section 2 of 2",
+        "offset": 501
+      }
+    ]
   },
   {
     "id": "invite-qr",
     "title": "Share an invite QR code",
     "category": "Workspace",
-    "src": "assets/screenshots/invite-qr.png"
+    "src": "assets/screenshots/invite-qr.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/invite-qr-1.png",
+        "label": "Share an invite QR code",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "share-crate",
     "title": "Share a Crate",
     "category": "Workspace",
-    "src": "assets/screenshots/share-crate.png"
+    "src": "assets/screenshots/share-crate.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/share-crate-1.png",
+        "label": "Share a Crate",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "home-override",
     "title": "Scoped Home layout",
     "category": "Workspace",
-    "src": "assets/screenshots/home-override.png"
+    "src": "assets/screenshots/home-override.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/home-override-1.png",
+        "label": "Scoped Home layout",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "scheduled-layout",
     "title": "Scheduled Home layout",
     "category": "Workspace",
-    "src": "assets/screenshots/scheduled-layout.png"
+    "src": "assets/screenshots/scheduled-layout.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/scheduled-layout-1.png",
+        "label": "Scheduled Home layout",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "viewing",
     "title": "Viewing Overview",
     "category": "Workspace",
-    "src": "assets/screenshots/viewing.png"
+    "src": "assets/screenshots/viewing.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/viewing-1.png",
+        "label": "Viewing Overview — section 1 of 6",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/viewing-2.png",
+        "label": "Viewing Overview — section 2 of 6",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/viewing-3.png",
+        "label": "Viewing Overview — section 3 of 6",
+        "offset": 1700
+      },
+      {
+        "src": "assets/sections/viewing-4.png",
+        "label": "Viewing Overview — section 4 of 6",
+        "offset": 2550
+      },
+      {
+        "src": "assets/sections/viewing-5.png",
+        "label": "Viewing Overview — section 5 of 6",
+        "offset": 3400
+      },
+      {
+        "src": "assets/sections/viewing-6.png",
+        "label": "Viewing Overview — section 6 of 6",
+        "offset": 3588
+      }
+    ]
   },
   {
     "id": "activity",
     "title": "Full Activity",
     "category": "Workspace",
-    "src": "assets/screenshots/activity.png"
+    "src": "assets/screenshots/activity.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/activity-1.png",
+        "label": "Full Activity — section 1 of 17",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/activity-2.png",
+        "label": "Full Activity — section 2 of 17",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/activity-3.png",
+        "label": "Full Activity — section 3 of 17",
+        "offset": 1700
+      },
+      {
+        "src": "assets/sections/activity-4.png",
+        "label": "Full Activity — section 4 of 17",
+        "offset": 2550
+      },
+      {
+        "src": "assets/sections/activity-5.png",
+        "label": "Full Activity — section 5 of 17",
+        "offset": 3400
+      },
+      {
+        "src": "assets/sections/activity-6.png",
+        "label": "Full Activity — section 6 of 17",
+        "offset": 4250
+      },
+      {
+        "src": "assets/sections/activity-7.png",
+        "label": "Full Activity — section 7 of 17",
+        "offset": 5100
+      },
+      {
+        "src": "assets/sections/activity-8.png",
+        "label": "Full Activity — section 8 of 17",
+        "offset": 5950
+      },
+      {
+        "src": "assets/sections/activity-9.png",
+        "label": "Full Activity — section 9 of 17",
+        "offset": 6800
+      },
+      {
+        "src": "assets/sections/activity-10.png",
+        "label": "Full Activity — section 10 of 17",
+        "offset": 7650
+      },
+      {
+        "src": "assets/sections/activity-11.png",
+        "label": "Full Activity — section 11 of 17",
+        "offset": 8500
+      },
+      {
+        "src": "assets/sections/activity-12.png",
+        "label": "Full Activity — section 12 of 17",
+        "offset": 9350
+      },
+      {
+        "src": "assets/sections/activity-13.png",
+        "label": "Full Activity — section 13 of 17",
+        "offset": 10200
+      },
+      {
+        "src": "assets/sections/activity-14.png",
+        "label": "Full Activity — section 14 of 17",
+        "offset": 11050
+      },
+      {
+        "src": "assets/sections/activity-15.png",
+        "label": "Full Activity — section 15 of 17",
+        "offset": 11900
+      },
+      {
+        "src": "assets/sections/activity-16.png",
+        "label": "Full Activity — section 16 of 17",
+        "offset": 12750
+      },
+      {
+        "src": "assets/sections/activity-17.png",
+        "label": "Full Activity — section 17 of 17",
+        "offset": 13009
+      }
+    ]
   },
   {
     "id": "killed-streams",
     "title": "Killed Streams",
     "category": "Workspace",
-    "src": "assets/screenshots/killed-streams.png"
+    "src": "assets/screenshots/killed-streams.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/killed-streams-1.png",
+        "label": "Killed Streams — section 1 of 6",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/killed-streams-2.png",
+        "label": "Killed Streams — section 2 of 6",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/killed-streams-3.png",
+        "label": "Killed Streams — section 3 of 6",
+        "offset": 1700
+      },
+      {
+        "src": "assets/sections/killed-streams-4.png",
+        "label": "Killed Streams — section 4 of 6",
+        "offset": 2550
+      },
+      {
+        "src": "assets/sections/killed-streams-5.png",
+        "label": "Killed Streams — section 5 of 6",
+        "offset": 3400
+      },
+      {
+        "src": "assets/sections/killed-streams-6.png",
+        "label": "Killed Streams — section 6 of 6",
+        "offset": 3707
+      }
+    ]
   },
   {
     "id": "bandwidth",
     "title": "Health & Bandwidth",
     "category": "Workspace",
-    "src": "assets/screenshots/bandwidth.png"
+    "src": "assets/screenshots/bandwidth.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/bandwidth-1.png",
+        "label": "Health & Bandwidth — section 1 of 3",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/bandwidth-2.png",
+        "label": "Health & Bandwidth — section 2 of 3",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/bandwidth-3.png",
+        "label": "Health & Bandwidth — section 3 of 3",
+        "offset": 1544
+      }
+    ]
   },
   {
     "id": "rewind",
     "title": "Rewind & Records",
     "category": "Workspace",
-    "src": "assets/screenshots/rewind.png"
+    "src": "assets/screenshots/rewind.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/rewind-1.png",
+        "label": "Rewind & Records — section 1 of 4",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/rewind-2.png",
+        "label": "Rewind & Records — section 2 of 4",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/rewind-3.png",
+        "label": "Rewind & Records — section 3 of 4",
+        "offset": 1700
+      },
+      {
+        "src": "assets/sections/rewind-4.png",
+        "label": "Rewind & Records — section 4 of 4",
+        "offset": 1799
+      }
+    ]
   },
   {
     "id": "webhook-destination",
     "title": "Add a webhook destination",
     "category": "Workspace",
-    "src": "assets/screenshots/webhook-destination.png"
+    "src": "assets/screenshots/webhook-destination.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/webhook-destination-1.png",
+        "label": "Add a webhook destination",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "my-requests",
     "title": "My Requests",
     "category": "Member",
-    "src": "assets/screenshots/my-requests.png"
+    "src": "assets/screenshots/my-requests.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/my-requests-1.png",
+        "label": "My Requests — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/my-requests-2.png",
+        "label": "My Requests — section 2 of 2",
+        "offset": 339
+      }
+    ]
   },
   {
     "id": "my-devices",
     "title": "My Devices",
     "category": "Member",
-    "src": "assets/screenshots/my-devices.png"
+    "src": "assets/screenshots/my-devices.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/my-devices-1.png",
+        "label": "My Devices — section 1 of 4",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/my-devices-2.png",
+        "label": "My Devices — section 2 of 4",
+        "offset": 850
+      },
+      {
+        "src": "assets/sections/my-devices-3.png",
+        "label": "My Devices — section 3 of 4",
+        "offset": 1700
+      },
+      {
+        "src": "assets/sections/my-devices-4.png",
+        "label": "My Devices — section 4 of 4",
+        "offset": 2274
+      }
+    ]
   },
   {
     "id": "my-library",
     "title": "My Almanac & Crates",
     "category": "Member",
-    "src": "assets/screenshots/my-library.png"
+    "src": "assets/screenshots/my-library.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/my-library-1.png",
+        "label": "My Almanac & Crates — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/my-library-2.png",
+        "label": "My Almanac & Crates — section 2 of 2",
+        "offset": 278
+      }
+    ]
   },
   {
     "id": "ask-time",
     "title": "Ask for more time",
     "category": "Member",
-    "src": "assets/screenshots/ask-time.png"
+    "src": "assets/screenshots/ask-time.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/ask-time-1.png",
+        "label": "Ask for more time",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "ask-pass",
     "title": "Ask for a Gate Pass",
     "category": "Member",
-    "src": "assets/screenshots/ask-pass.png"
+    "src": "assets/screenshots/ask-pass.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/ask-pass-1.png",
+        "label": "Ask for a Gate Pass — section 1 of 6",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/ask-pass-2.png",
+        "label": "Ask for a Gate Pass — section 2 of 6",
+        "offset": 175
+      },
+      {
+        "src": "assets/sections/ask-pass-3.png",
+        "label": "Ask for a Gate Pass — section 3 of 6",
+        "offset": 350
+      },
+      {
+        "src": "assets/sections/ask-pass-4.png",
+        "label": "Ask for a Gate Pass — section 4 of 6",
+        "offset": 525
+      },
+      {
+        "src": "assets/sections/ask-pass-5.png",
+        "label": "Ask for a Gate Pass — section 5 of 6",
+        "offset": 700
+      },
+      {
+        "src": "assets/sections/ask-pass-6.png",
+        "label": "Ask for a Gate Pass — section 6 of 6",
+        "offset": 828
+      }
+    ]
   },
   {
     "id": "ask-reward",
     "title": "Request a reward",
     "category": "Member",
-    "src": "assets/screenshots/ask-reward.png"
+    "src": "assets/screenshots/ask-reward.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/ask-reward-1.png",
+        "label": "Request a reward",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "playback-help",
     "title": "Playback help",
     "category": "Member",
-    "src": "assets/screenshots/playback-help.png"
+    "src": "assets/screenshots/playback-help.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/playback-help-1.png",
+        "label": "Playback help",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "edit-bin",
     "title": "Bin settings: Basics & Group",
     "category": "Owner",
-    "src": "assets/screenshots/edit-bin.png"
+    "src": "assets/screenshots/edit-bin.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/edit-bin-1.png",
+        "label": "Bin settings: Basics & Group",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "bin-capacity",
     "title": "Bin settings: Capacity & Team",
     "category": "Owner",
-    "src": "assets/screenshots/bin-capacity.png"
+    "src": "assets/screenshots/bin-capacity.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/bin-capacity-1.png",
+        "label": "Bin settings: Capacity & Team — section 1 of 5",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/bin-capacity-2.png",
+        "label": "Bin settings: Capacity & Team — section 2 of 5",
+        "offset": 202
+      },
+      {
+        "src": "assets/sections/bin-capacity-3.png",
+        "label": "Bin settings: Capacity & Team — section 3 of 5",
+        "offset": 405
+      },
+      {
+        "src": "assets/sections/bin-capacity-4.png",
+        "label": "Bin settings: Capacity & Team — section 4 of 5",
+        "offset": 607
+      },
+      {
+        "src": "assets/sections/bin-capacity-5.png",
+        "label": "Bin settings: Capacity & Team — section 5 of 5",
+        "offset": 673
+      }
+    ]
   },
   {
     "id": "bin-capabilities",
     "title": "Bin settings: Capabilities & Review",
     "category": "Owner",
-    "src": "assets/screenshots/bin-capabilities.png"
+    "src": "assets/screenshots/bin-capabilities.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/bin-capabilities-1.png",
+        "label": "Bin settings: Capabilities & Review",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "maintenance",
     "title": "Schedule a maintenance notice",
     "category": "Owner",
-    "src": "assets/screenshots/maintenance.png"
+    "src": "assets/screenshots/maintenance.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/maintenance-1.png",
+        "label": "Schedule a maintenance notice",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "device-name",
     "title": "Rename a household device",
     "category": "Workspace",
-    "src": "assets/screenshots/device-name.png"
+    "src": "assets/screenshots/device-name.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/device-name-1.png",
+        "label": "Rename a household device",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "profile-pin",
     "title": "Set a profile PIN",
     "category": "Workspace",
-    "src": "assets/screenshots/profile-pin.png"
+    "src": "assets/screenshots/profile-pin.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/profile-pin-1.png",
+        "label": "Set a profile PIN",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "bank-reward",
     "title": "Reward Time Reserve",
     "category": "Workspace",
-    "src": "assets/screenshots/bank-reward.png"
+    "src": "assets/screenshots/bank-reward.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/bank-reward-1.png",
+        "label": "Reward Time Reserve",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "rule-step-2",
     "title": "Gate Hours rule: Devices",
     "category": "Workspace",
-    "src": "assets/screenshots/rule-step-2.png"
+    "src": "assets/screenshots/rule-step-2.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/rule-step-2-1.png",
+        "label": "Gate Hours rule: Devices",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "rule-step-3",
     "title": "Gate Hours rule: Schedule & Limits",
     "category": "Workspace",
-    "src": "assets/screenshots/rule-step-3.png"
+    "src": "assets/screenshots/rule-step-3.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/rule-step-3-1.png",
+        "label": "Gate Hours rule: Schedule & Limits — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/rule-step-3-2.png",
+        "label": "Gate Hours rule: Schedule & Limits — section 2 of 2",
+        "offset": 88
+      }
+    ]
   },
   {
     "id": "rule-step-4",
     "title": "Gate Hours rule: Warnings & Review",
     "category": "Workspace",
-    "src": "assets/screenshots/rule-step-4.png"
+    "src": "assets/screenshots/rule-step-4.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/rule-step-4-1.png",
+        "label": "Gate Hours rule: Warnings & Review",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "request-rule-step-2",
     "title": "Automatic request rule: Format & Quality",
     "category": "Workspace",
-    "src": "assets/screenshots/request-rule-step-2.png"
+    "src": "assets/screenshots/request-rule-step-2.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/request-rule-step-2-1.png",
+        "label": "Automatic request rule: Format & Quality — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/request-rule-step-2-2.png",
+        "label": "Automatic request rule: Format & Quality — section 2 of 2",
+        "offset": 164
+      }
+    ]
   },
   {
     "id": "request-rule-step-3",
     "title": "Automatic request rule: Content, People & Studios",
     "category": "Workspace",
-    "src": "assets/screenshots/request-rule-step-3.png"
+    "src": "assets/screenshots/request-rule-step-3.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/request-rule-step-3-1.png",
+        "label": "Automatic request rule: Content, People & Studios — section 1 of 2",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/request-rule-step-3-2.png",
+        "label": "Automatic request rule: Content, People & Studios — section 2 of 2",
+        "offset": 335
+      }
+    ]
   },
   {
     "id": "request-rule-step-4",
     "title": "Automatic request rule: Review & Save",
     "category": "Workspace",
-    "src": "assets/screenshots/request-rule-step-4.png"
+    "src": "assets/screenshots/request-rule-step-4.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/request-rule-step-4-1.png",
+        "label": "Automatic request rule: Review & Save",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "webhook-alerts",
     "title": "Webhook alerts to route",
     "category": "Workspace",
-    "src": "assets/screenshots/webhook-alerts.png"
+    "src": "assets/screenshots/webhook-alerts.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/webhook-alerts-1.png",
+        "label": "Webhook alerts to route — section 1 of 3",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/webhook-alerts-2.png",
+        "label": "Webhook alerts to route — section 2 of 3",
+        "offset": 601
+      },
+      {
+        "src": "assets/sections/webhook-alerts-3.png",
+        "label": "Webhook alerts to route — section 3 of 3",
+        "offset": 624
+      }
+    ]
   },
   {
     "id": "webhook-digest",
     "title": "Weekly digest settings",
     "category": "Workspace",
-    "src": "assets/screenshots/webhook-digest.png"
+    "src": "assets/screenshots/webhook-digest.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/webhook-digest-1.png",
+        "label": "Weekly digest settings",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "pass-unlocks",
     "title": "Gate Pass permissions",
     "category": "Workspace",
-    "src": "assets/screenshots/pass-unlocks.png"
+    "src": "assets/screenshots/pass-unlocks.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/pass-unlocks-1.png",
+        "label": "Gate Pass permissions",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "pass-review",
     "title": "Gate Pass duration & review",
     "category": "Workspace",
-    "src": "assets/screenshots/pass-review.png"
+    "src": "assets/screenshots/pass-review.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/pass-review-1.png",
+        "label": "Gate Pass duration & review",
+        "offset": 0
+      }
+    ]
   },
   {
     "id": "crate-preview",
     "title": "Crate audience preview",
     "category": "Workspace",
-    "src": "assets/screenshots/crate-preview.png"
+    "src": "assets/screenshots/crate-preview.png",
+    "source": "seeded-demo",
+    "sections": [
+      {
+        "src": "assets/sections/crate-preview-1.png",
+        "label": "Crate audience preview — section 1 of 3",
+        "offset": 0
+      },
+      {
+        "src": "assets/sections/crate-preview-2.png",
+        "label": "Crate audience preview — section 2 of 3",
+        "offset": 594
+      },
+      {
+        "src": "assets/sections/crate-preview-3.png",
+        "label": "Crate audience preview — section 3 of 3",
+        "offset": 604
+      }
+    ]
   }
 ]
