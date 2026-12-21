@@ -155,6 +155,7 @@ func TestProbeGrantedScopes(t *testing.T) {
 		path   string
 	}{
 		ScopeAdminUsers:                 {http.MethodGet, "/api/v2/admin/users/policy-defaults"},
+		ScopeAdminAccessGroupsRead:      {http.MethodGet, "/api/v2/admin/access-groups"},
 		ScopeAdminUsersProfiles:         {http.MethodGet, "/api/v2/admin/users/0/profiles/0/allowed-titles"},
 		ScopeAdminUsersCollections:      {http.MethodGet, "/api/v2/admin/users/0/profiles/0/collections"},
 		ScopeAdminUsersSections:         {http.MethodGet, "/api/v2/admin/users/0/profiles/0/sections"},
@@ -167,7 +168,7 @@ func TestProbeGrantedScopes(t *testing.T) {
 		ScopeAdminSessionsControl:       {http.MethodPost, "/api/v2/admin/sessions/00000000-0000-0000-0000-000000000000/message"},
 	}
 
-	t.Run("selectively returning 403 isolates each of the 11 scopes accurately", func(t *testing.T) {
+	t.Run("selectively returning 403 isolates each of the 12 scopes accurately", func(t *testing.T) {
 		for _, targetScope := range AllBinScopeKeys {
 			targetScope := targetScope
 			t.Run(targetScope, func(t *testing.T) {
@@ -255,7 +256,7 @@ func TestProbeGrantedScopes(t *testing.T) {
 		if nonIntrospectCalls != 0 {
 			t.Fatalf("expected 0 endpoint probe calls after introspection, got %d", nonIntrospectCalls)
 		}
-		if !res.Scopes[ScopeAdminUsers] || !res.Scopes[ScopeAdminMonitorRead] || !res.Scopes[ScopeAdminSessionsSummaryRead] || !res.AccessGroupsRead {
+		if !res.Scopes[ScopeAdminUsers] || !res.Scopes[ScopeAdminMonitorRead] || res.Scopes[ScopeAdminSessionsSummaryRead] || !res.AccessGroupsRead {
 			t.Fatalf("unexpected granted scopes from introspection: %+v", res)
 		}
 		if res.Scopes[ScopeAdminUsersCollections] || res.Scopes[ScopeAdminSessionsControl] || res.Scopes[ScopeAdminAccessGroupsSubgroups] {

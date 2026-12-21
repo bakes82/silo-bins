@@ -13,7 +13,9 @@ before(async () => {
   await server.listen();
   baseURL = `http://127.0.0.1:${server.httpServer.address().port}`;
   browser = await chromium.launch({
-    ...(process.env.CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH } : {}),
+    ...(process.env.CHROMIUM_EXECUTABLE_PATH
+      ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }
+      : {}),
   });
 });
 after(async () => {
@@ -24,11 +26,17 @@ after(async () => {
 // Observe multiple paints after the error; a render/effect retry loop must stay
 // stopped throughout this interval, not merely at its first error frame.
 async function observePaints(page) {
-  await page.evaluate(() => new Promise(resolve => {
-    let remaining = 10;
-    function frame() { if (--remaining === 0) resolve(); else requestAnimationFrame(frame); }
-    requestAnimationFrame(frame);
-  }));
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        let remaining = 10;
+        function frame() {
+          if (--remaining === 0) resolve();
+          else requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }),
+  );
 }
 
 test("failed Library load waits for an explicit Retry", async () => {
@@ -43,7 +51,9 @@ test("failed Library load waits for an explicit Retry", async () => {
     await page.waitForFunction(() => window.regression.libraryCalls >= 2);
     await observePaints(page);
     assert.equal(await page.evaluate(() => window.regression.libraryCalls), 2);
-  } finally { await page.close(); }
+  } finally {
+    await page.close();
+  }
 });
 
 test("profile switch never commits the previous profile's data", async () => {
@@ -52,7 +62,27 @@ test("profile switch never commits the previous profile's data", async () => {
     await page.goto(`${baseURL}/tests/fixtures/member-hub.html`);
     await page.getByText("Emma", { exact: true }).first().waitFor();
     const firstCommit = await page.evaluate(() => window.switchProfile());
-    assert.ok(!firstCommit.includes("Emma"), `Previous profile exposed in new profile's commit: ${firstCommit}`);
+    assert.ok(
+      !firstCommit.includes("Emma"),
+      `Previous profile exposed in new profile's commit: ${firstCommit}`,
+    );
     await page.getByText("Leo", { exact: true }).first().waitFor();
-  } finally { await page.close(); }
+  } finally {
+    await page.close();
+  }
+});
+
+test("granting catalog access populates Fresh Harvest without reloading the page", async () => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(3000);
+  try {
+    await page.goto(`${baseURL}/tests/fixtures/member-hub.html`);
+    await page.getByText("Emma", { exact: true }).first().waitFor();
+    assert.equal(await page.getByText("Fresh Harvest", { exact: true }).count(), 0);
+    await page.evaluate(() => window.enableCatalog());
+    await page.getByText("Newly Granted Harvest", { exact: true }).first().waitFor();
+    assert.equal(await page.evaluate(() => window.regression.statusCalls), 2);
+  } finally {
+    await page.close();
+  }
 });

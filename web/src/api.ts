@@ -1,4 +1,5 @@
 import type {
+  TitleUnlockRecovery,
   AccessGroup,
   AdminUser,
   BootstrapResponse,
@@ -171,6 +172,16 @@ function notifySessionExpired() {
   }
 }
 
+// A denial can mean plugin grants changed while this page was open. Consumers
+// refresh their capability snapshot; the denied operation itself is never replayed.
+const permissionDeniedListeners = new Set<() => void>();
+export function onPermissionDenied(listener: () => void): () => void {
+  permissionDeniedListeners.add(listener);
+  return () => {
+    permissionDeniedListeners.delete(listener);
+  };
+}
+
 export async function apiFetch<T>(
   path: string,
   options: Omit<RequestInit, "body"> & { body?: unknown } = {},
@@ -192,6 +203,15 @@ export async function apiFetch<T>(
   if (res.status === 401) {
     notifySessionExpired();
     throw new SessionExpiredError("Your Silo plugin session has expired.");
+  }
+
+  if (
+    res.status === 403 &&
+    !["/api/bootstrap", "/api/owner/scopes", "/api/owner/scopes/refresh"].includes(
+      path.split("?")[0],
+    )
+  ) {
+    for (const listener of permissionDeniedListeners) listener();
   }
 
   if (res.status === 204) {
@@ -1171,6 +1191,13 @@ export const api = {
     apiFetch<MemberDeviceNicknameResult>(
       `/api/my-bin/devices/${encodeURIComponent(deviceKey)}/nickname`,
       { method: "PUT", body: { nickname } },
+    ),
+
+  getTitleUnlockRecovery: () => apiFetch<TitleUnlockRecovery>("/api/owner/title-unlock-recovery"),
+  retryTitleUnlockCleanup: (passId: string) =>
+    apiFetch<TimedPassView>(
+      `/api/owner/title-unlock-recovery/${encodeURIComponent(passId)}/retry`,
+      { method: "POST", body: {} },
     ),
 
   // --- HH-15: Person-Focused Temporary Access Preview & Rollback Retry ---

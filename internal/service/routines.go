@@ -504,7 +504,7 @@ func (s *Service) upsertFamilyRoutine(
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return FamilyRoutineView{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
-	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Viewing schedules"); err != nil {
+	if err := s.requireTimeControlScopes(ctx, "Viewing schedules"); err != nil {
 		return FamilyRoutineView{}, err
 	}
 	defer s.invalidateReadCache()

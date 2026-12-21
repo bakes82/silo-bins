@@ -26,14 +26,16 @@ const (
 )
 
 type WatchdogHealth struct {
-	Status            string `json:"status"` // "healthy" | "stale" | "degraded" | "idle"
-	Running           bool   `json:"running"`
-	IntervalSeconds   int    `json:"interval_seconds"`
-	LastTickAt        string `json:"last_tick_at,omitempty"`
-	AgeSeconds        int64  `json:"age_seconds,omitempty"`
-	StaleThresholdSec int    `json:"stale_threshold_seconds"`
-	LastError         string `json:"last_error,omitempty"`
-	LastErrorAt       string `json:"last_error_at,omitempty"`
+	EnforcementSuspended bool     `json:"enforcement_suspended"`
+	MissingPermissions   []string `json:"missing_permissions,omitempty"`
+	Status               string   `json:"status"` // "healthy" | "stale" | "degraded" | "idle"
+	Running              bool     `json:"running"`
+	IntervalSeconds      int      `json:"interval_seconds"`
+	LastTickAt           string   `json:"last_tick_at,omitempty"`
+	AgeSeconds           int64    `json:"age_seconds,omitempty"`
+	StaleThresholdSec    int      `json:"stale_threshold_seconds"`
+	LastError            string   `json:"last_error,omitempty"`
+	LastErrorAt          string   `json:"last_error_at,omitempty"`
 }
 
 type ExpiryReconciliationHealth struct {
@@ -66,6 +68,7 @@ type PlaybackAdmissionHealth struct {
 }
 
 type ServiceHealthSummary struct {
+	TitleUnlockRecovery  TitleUnlockRecoverySummary `json:"title_unlock_recovery"`
 	OverallStatus        string                     `json:"overall_status"` // "healthy" | "degraded" | "stale"
 	ObservedAt           time.Time                  `json:"observed_at"`
 	PluginVersion        string                     `json:"plugin_version"`
@@ -255,6 +258,14 @@ func (s *Service) computeServiceHealth(st *store.Store, now time.Time) ServiceHe
 	default:
 		wd.Status = HealthStatusIdle
 	}
+	s.capMu.RLock()
+	missing := timeControlMissingPermissions(s.capCache)
+	s.capMu.RUnlock()
+	if len(missing) > 0 && hasEnabledTimeControls(st, nowUTC) {
+		wd.EnforcementSuspended = true
+		wd.MissingPermissions = missing
+		wd.Status = HealthStatusDegraded
+	}
 
 	// 2. Expiry Reconciliation Health
 	exp := ExpiryReconciliationHealth{Status: HealthStatusHealthy}
@@ -357,6 +368,7 @@ func (s *Service) computeServiceHealth(st *store.Store, now time.Time) ServiceHe
 	}
 
 	return ServiceHealthSummary{
+		TitleUnlockRecovery:  titleUnlockRecovery(st, nowUTC),
 		OverallStatus:        overall,
 		ObservedAt:           nowUTC,
 		PluginVersion:        PluginVersion,
@@ -450,10 +462,12 @@ func (s *Service) GetOwnerServiceHealth(ctx context.Context, viewer Viewer) (Ser
 	if st == nil {
 		return ServiceHealthSummary{}, errBadRequest("Bins store is not initialized.")
 	}
-	summary := s.computeServiceHealth(st, s.now().UTC())
+	var caps ServerCapabilities
 	if s.Configured() {
-		summary.ServerCapabilities = s.ensureServerCapabilities(ctx)
+		caps = s.ensureServerCapabilities(ctx)
 	}
+	summary := s.computeServiceHealth(st, s.now().UTC())
+	summary.ServerCapabilities = caps
 	return summary, nil
 }
 

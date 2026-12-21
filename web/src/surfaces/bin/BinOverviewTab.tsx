@@ -30,7 +30,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { api, getErrorMessage } from "@/api";
@@ -214,6 +214,7 @@ export function BinOverviewTab({
   const { hasCap } = useServerCapabilities();
   const canSessionsControl = hasCap("sessions_control");
   const canSessionsSummary = hasCap("monitor_read") || hasCap("sessions_summary");
+  const canPersistentPause = canSessionsControl && canSessionsSummary;
   const canGroupWatchPassScope = hasCap("catalog_read") && hasCap("profiles");
   const { bin, parent_group: parent } = overview;
   const liveSessions = canSessionsSummary ? overview.live_sessions ?? [] : [];
@@ -270,6 +271,13 @@ export function BinOverviewTab({
   const [pausePresetId, setPausePresetId] = useState("30m");
   const [pauseNote, setPauseNote] = useState("");
   const [pauseBusy, setPauseBusy] = useState(false);
+
+  useEffect(() => {
+    if (!canPersistentPause) {
+      setPauseTarget(null);
+      setPauseNote("");
+    }
+  }, [canPersistentPause]);
 
   // Existing diagnostics dialogs
   const [msgTarget, setMsgTarget] = useState<LiveBinSession | null>(null);
@@ -366,7 +374,7 @@ export function BinOverviewTab({
 
   async function handleQuickUnpause(person: HouseholdPersonCard) {
     const actionKey = `${person.target_key}:unpause`;
-    if (busyActionKey) return;
+    if (!canPersistentPause || busyActionKey) return;
     setBusyActionKey(actionKey);
     try {
       const res = await api.executeHouseholdQuickAction(bin.id, {
@@ -396,6 +404,7 @@ export function BinOverviewTab({
   }
 
   function openPauseDialog(person: HouseholdPersonCard) {
+    if (!canPersistentPause) return;
     setPauseTarget(person);
     setPausePresetId("30m");
     setPauseNote("");
@@ -403,7 +412,7 @@ export function BinOverviewTab({
 
   async function handleConfirmPause(e: React.FormEvent) {
     e.preventDefault();
-    if (!pauseTarget || pauseBusy) return;
+    if (!canPersistentPause || !pauseTarget || pauseBusy) return;
     setPauseBusy(true);
     try {
       const res = await api.executeHouseholdQuickAction(bin.id, {
@@ -1250,7 +1259,7 @@ export function BinOverviewTab({
                         </>
                       )}
 
-                      {canSessionsControl &&
+                      {canPersistentPause &&
                         person.can_quick_pause &&
                         (isPausedByPerson ? (
                           <Button
@@ -1725,7 +1734,7 @@ export function BinOverviewTab({
 
       {/* Pause Person Dialog (Profile-Scoped — Never closes on outside click or Escape) */}
       <Dialog
-        open={pauseTarget !== null}
+        open={canPersistentPause && pauseTarget !== null}
         onOpenChange={(open) => {
           if (!open && !pauseBusy) {
             setPauseTarget(null);
@@ -1798,7 +1807,7 @@ export function BinOverviewTab({
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={pauseBusy}>
+              <Button type="submit" disabled={!canPersistentPause || pauseBusy}>
                 {pauseBusy ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (

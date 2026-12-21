@@ -99,3 +99,59 @@ test("Owner Setup hides Demand Radar when requests:moderate is missing and Re-ch
     await page.close();
   }
 });
+
+
+test("persistent household pause needs visibility and closes when access is revoked", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${baseURL}/tests/fixtures/scope-gating.html?control#/bin/bin-1/overview`);
+    await page.getByText("Maya", { exact: true }).waitFor();
+    const pause = page.getByRole("button", { name: "Pause playback for Maya" });
+    assert.equal(await pause.count(), 0, "control alone cannot enforce a persistent pause");
+    await page.evaluate(() => {
+      window.scopeGatingState.currentCaps.sessions_summary = true;
+      window.dispatchEvent(new Event("focus"));
+    });
+    await pause.waitFor();
+    await pause.click();
+    const dialog = page.getByRole("dialog", { name: "Pause Maya" });
+    await dialog.waitFor();
+    await page.evaluate(() => {
+      window.scopeGatingState.currentCaps.sessions_summary = false;
+      window.dispatchEvent(new Event("focus"));
+    });
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(await pause.count(), 0);
+    await page.evaluate(() => {
+      window.scopeGatingState.currentCaps.monitor_read = true;
+      window.dispatchEvent(new Event("focus"));
+    });
+    await pause.waitFor();
+    assert.equal(await dialog.count(), 0, "restoration does not reopen the stale pause dialog");
+  } finally {
+    await page.close();
+  }
+});
+
+
+test("ending a household pause also requires session visibility", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${baseURL}/tests/fixtures/scope-gating.html?control&paused#/bin/bin-1/overview`);
+    await page.getByText("Maya", { exact: true }).waitFor();
+    const unpause = page.getByRole("button", { name: "End pause for Maya" });
+    assert.equal(await unpause.count(), 0);
+    await page.evaluate(() => {
+      window.scopeGatingState.currentCaps.monitor_read = true;
+      window.dispatchEvent(new Event("focus"));
+    });
+    await unpause.waitFor();
+    await page.evaluate(() => {
+      window.scopeGatingState.currentCaps.monitor_read = false;
+      window.dispatchEvent(new Event("focus"));
+    });
+    await unpause.waitFor({ state: "hidden" });
+  } finally {
+    await page.close();
+  }
+});

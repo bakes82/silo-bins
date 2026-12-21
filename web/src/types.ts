@@ -43,6 +43,8 @@ export interface BinSummary {
 }
 
 export interface ScopeStatusItem {
+  explicit_granted?: boolean;
+  effective_via?: string[];
   scope: string;
   required: boolean;
   granted: boolean;
@@ -52,6 +54,7 @@ export interface ScopeStatusItem {
 }
 
 export interface ServerCapabilities {
+  time_controls?: boolean;
   checked: boolean;
   checked_at?: string | null;
   source?: string;
@@ -1046,6 +1049,8 @@ export interface TimeRuleWatchLogEntry {
 }
 
 export interface TimeRuleStatus {
+  enforcement_suspended?: boolean;
+  missing_permissions?: string[];
   id: string;
   bin_id: string;
   name: string;
@@ -1100,6 +1105,8 @@ export interface TimeRuleLogView {
 }
 
 export interface BinTimeControlsSummary {
+  enforcement_suspended?: boolean;
+  missing_permissions?: string[];
   active_rules: number;
   frozen_count: number;
   enforcement_interval_seconds: number;
@@ -2819,6 +2826,8 @@ export interface HouseholdActivityUndoResult {
 // --- HH-18: Household Service Health & Scheduled Maintenance Notices ---
 
 export interface WatchdogHealth {
+  enforcement_suspended?: boolean;
+  missing_permissions?: string[];
   status: "healthy" | "stale" | "degraded" | "idle" | string;
   running: boolean;
   interval_seconds: number;
@@ -2861,7 +2870,22 @@ export interface PlaybackAdmissionHealth {
   note: string;
 }
 
+export interface TitleUnlockRecovery {
+  active_count: number;
+  pending_count: number;
+  items: {
+    pass_id: string;
+    bin_id: string;
+    username: string;
+    profile_name: string;
+    title_name: string;
+    expires_at: string;
+    pending_cleanup: boolean;
+  }[];
+}
+
 export interface ServiceHealthSummary {
+  title_unlock_recovery?: TitleUnlockRecovery;
   overall_status: "healthy" | "degraded" | "stale" | string;
   observed_at: string;
   plugin_version: string;

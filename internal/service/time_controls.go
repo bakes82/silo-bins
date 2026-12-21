@@ -103,6 +103,8 @@ type TimeRuleLogView struct {
 
 type TimeRuleStatus struct {
 	store.TimeRule
+	EnforcementSuspended       bool                        `json:"enforcement_suspended"`
+	MissingPermissions         []string                    `json:"missing_permissions,omitempty"`
 	UsedTodayMinutes           float64                     `json:"used_today_minutes"`
 	BaseTodayLimitMinutes      int                         `json:"base_today_limit_minutes"`
 	EffectiveTodayLimitMinutes int                         `json:"effective_today_limit_minutes"`
@@ -120,14 +122,16 @@ type TimeRuleStatus struct {
 }
 
 type BinTimeControlsSummary struct {
-	ActiveRules                int    `json:"active_rules"`
-	FrozenCount                int    `json:"frozen_count"`
-	EnforcementIntervalSeconds int    `json:"enforcement_interval_seconds"`
-	LastEnforcedAt             string `json:"last_enforced_at,omitempty"`
-	WarningsSentToday          int    `json:"warnings_sent_today"`
-	StopsToday                 int    `json:"stops_today"`
-	HistoryDegraded            bool   `json:"history_degraded,omitempty"`
-	HistoryError               string `json:"history_error,omitempty"`
+	EnforcementSuspended       bool     `json:"enforcement_suspended"`
+	MissingPermissions         []string `json:"missing_permissions,omitempty"`
+	ActiveRules                int      `json:"active_rules"`
+	FrozenCount                int      `json:"frozen_count"`
+	EnforcementIntervalSeconds int      `json:"enforcement_interval_seconds"`
+	LastEnforcedAt             string   `json:"last_enforced_at,omitempty"`
+	WarningsSentToday          int      `json:"warnings_sent_today"`
+	StopsToday                 int      `json:"stops_today"`
+	HistoryDegraded            bool     `json:"history_degraded,omitempty"`
+	HistoryError               string   `json:"history_error,omitempty"`
 }
 
 type BinTimeControlsView struct {
@@ -1566,6 +1570,8 @@ func (s *Service) RunWatchdogTickWithResult(ctx context.Context) WatchdogTickRes
 		if enforceRes.SessionsStopped > 0 {
 			s.invalidateReadCache()
 		}
+	} else if hasEnabledTimeControls(st, s.now()) {
+		s.recordWatchdogTickHealth(s.now(), errors.New("Gate Hours enforcement is suspended: grant admin:sessions:control and either admin:sessions:summary:read or admin:monitor:read"))
 	} else {
 		s.recordWatchdogTickHealth(s.now(), nil)
 	}
@@ -2676,6 +2682,7 @@ func (s *Service) GetBinTimeControls(ctx context.Context, binID string, viewer V
 	if err != nil {
 		return BinTimeControlsView{}, err
 	}
+	missing := timeControlMissingPermissions(s.ensureServerCapabilities(ctx))
 
 	now := s.now()
 	sessions, _, sessErr := s.listSessionsByScope(ctx, cl)
@@ -2707,7 +2714,10 @@ func (s *Service) GetBinTimeControls(ctx context.Context, binID string, viewer V
 				firstHistoryErr = ev.historyError
 			}
 		}
-		statuses = append(statuses, ev.toStatus())
+		status := ev.toStatus()
+		status.EnforcementSuspended = r.Enabled && len(missing) > 0
+		status.MissingPermissions = missing
+		statuses = append(statuses, status)
 	}
 
 	s.tcMu.Lock()
@@ -2727,6 +2737,8 @@ func (s *Service) GetBinTimeControls(ctx context.Context, binID string, viewer V
 	return BinTimeControlsView{
 		Rules: statuses,
 		Summary: BinTimeControlsSummary{
+			EnforcementSuspended:       (activeRules > 0 || hasAnyActivePersonFreeze(scope.bin, now)) && len(missing) > 0,
+			MissingPermissions:         missing,
 			ActiveRules:                activeRules,
 			FrozenCount:                frozenCount,
 			EnforcementIntervalSeconds: intervalSec,
@@ -2749,7 +2761,30 @@ func (s *Service) buildSingleRuleStatus(ctx context.Context, cl *siloclient.Clie
 		liveSec = s.snapshotLiveSessions()
 	}
 	loader := s.newHistoryLoader(ctx, cl)
-	return s.evaluateRule(ctx, rule, scope, sessions, liveSec, loader, now).toStatus()
+	status := s.evaluateRule(ctx, rule, scope, sessions, liveSec, loader, now).toStatus()
+	status.MissingPermissions = timeControlMissingPermissions(s.ensureServerCapabilities(ctx))
+	status.EnforcementSuspended = rule.Enabled && len(status.MissingPermissions) > 0
+	return status
+}
+
+func hasEnabledTimeControls(st *store.Store, now time.Time) bool {
+	if st == nil {
+		return false
+	}
+	for _, bin := range st.ListBins() {
+		if !bin.AllowStopStreams {
+			continue
+		}
+		if hasAnyActivePersonFreeze(bin, now) {
+			return true
+		}
+		for _, rule := range st.ListTimeRules(bin.ID) {
+			if rule.Enabled {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (s *Service) CreateTimeRule(ctx context.Context, binID string, viewer Viewer, in TimeRuleInput) (TimeRuleStatus, error) {
@@ -2762,7 +2797,7 @@ func (s *Service) CreateTimeRule(ctx context.Context, binID string, viewer Viewe
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return TimeRuleStatus{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
-	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Time controls"); err != nil {
+	if err := s.requireTimeControlScopes(ctx, "Time controls"); err != nil {
 		return TimeRuleStatus{}, err
 	}
 	rule, err := validateAndNormalizeTimeRuleInput(ctx, cl, scope, in)
@@ -2798,7 +2833,7 @@ func (s *Service) UpdateTimeRule(ctx context.Context, binID, ruleID string, view
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return TimeRuleStatus{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
-	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Time controls"); err != nil {
+	if err := s.requireTimeControlScopes(ctx, "Time controls"); err != nil {
 		return TimeRuleStatus{}, err
 	}
 	if _, err := st.GetTimeRule(binID, ruleID); errors.Is(err, store.ErrTimeRuleNotFound) {
@@ -3141,7 +3176,7 @@ func (s *Service) SetTimeRuleFreeze(ctx context.Context, binID, ruleID string, d
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return TimeRuleStatus{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
-	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Live playback freeze"); err != nil {
+	if err := s.requireTimeControlScopes(ctx, "Live playback freeze"); err != nil {
 		return TimeRuleStatus{}, err
 	}
 	if durationMinutes > 525600 {
@@ -3246,7 +3281,7 @@ func (s *Service) EnforceBinTimeControls(ctx context.Context, binID string, view
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return EnforcementResult{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
-	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Time controls enforcement"); err != nil {
+	if err := s.requireTimeControlScopes(ctx, "Time controls enforcement"); err != nil {
 		return EnforcementResult{}, err
 	}
 	return s.enforceBinScope(ctx, st, cl, scope)
@@ -3540,8 +3575,11 @@ func (s *Service) GetTimeRuleLog(ctx context.Context, binID, ruleID string, view
 		adjustments = append(adjustments, rule.Adjustments[i])
 	}
 
+	status := ev.toStatus()
+	status.MissingPermissions = timeControlMissingPermissions(s.ensureServerCapabilities(ctx))
+	status.EnforcementSuspended = rule.Enabled && len(status.MissingPermissions) > 0
 	return TimeRuleLogView{
-		Rule:                   ev.toStatus(),
+		Rule:                   status,
 		LocalDate:              todayStr,
 		MemberBreakdown:        breakdown,
 		WatchLog:               watchLog,

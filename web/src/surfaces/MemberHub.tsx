@@ -97,7 +97,8 @@ export function MemberHub({ viewer }: MemberHubProps) {
 function ProfileMemberHub({ viewer }: MemberHubProps) {
   const { terms } = useTerms();
   const { hasCap } = useServerCapabilities();
-  const canTitlePassAndArrivals = hasCap("catalog_read") && hasCap("profiles");
+  const canArrivals = hasCap("catalog_read");
+  const canTitlePass = canArrivals && hasCap("profiles");
   const canCollections = hasCap("collections");
   const profileKey = `${viewer?.user_id ?? 0}:${viewer?.profile_id ?? "primary"}`;
 
@@ -223,6 +224,25 @@ function ProfileMemberHub({ viewer }: MemberHubProps) {
     };
   }, [profileKey, loadStatus]);
 
+  const previousAccess = useRef({ profileKey, canArrivals, canTitlePass });
+  useEffect(() => {
+    const previous = previousAccess.current;
+    previousAccess.current = { profileKey, canArrivals, canTitlePass };
+    if (
+      previous.profileKey === profileKey &&
+      (previous.canArrivals !== canArrivals || previous.canTitlePass !== canTitlePass)
+    ) {
+      // The original status omitted gated data. Re-read it when a live grant
+      // changes without resetting the current tab or another profile's state.
+      void loadStatus(true);
+    }
+    if (!canTitlePass) {
+      setAskPassOpen(false);
+      setSelectedTitle(null);
+      setCatalogResults([]);
+    }
+  }, [profileKey, canArrivals, canTitlePass, loadStatus]);
+
   // Lazy-load Library & Details ONLY when the user opens the Library tab!
   useEffect(() => {
     if (activeTab === "library" && !library && !libraryLoading && !libraryError) {
@@ -232,7 +252,7 @@ function ProfileMemberHub({ viewer }: MemberHubProps) {
 
   // Search Bin catalog when Title Pass dialog is open
   useEffect(() => {
-    if (!askPassOpen || !canTitlePassAndArrivals) return;
+    if (!askPassOpen || !canTitlePass) return;
     let active = true;
     const timer = window.setTimeout(() => {
       setCatalogLoading(true);
@@ -252,7 +272,7 @@ function ProfileMemberHub({ viewer }: MemberHubProps) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [askPassOpen, catalogQuery]);
+  }, [askPassOpen, catalogQuery, canTitlePass]);
 
   async function handleQuickRedeemBank() {
     if (!status) return;
@@ -447,9 +467,11 @@ function ProfileMemberHub({ viewer }: MemberHubProps) {
         }
         title={`My ${terms.group_singular}`}
         subtitle={
-          canTitlePassAndArrivals
+          canTitlePass
             ? `See your watching status, request extra time or a ${terms.pass_singular}, and browse ${terms.new_arrivals}.`
-            : "See your watching status, active devices, and viewing requests."
+            : canArrivals
+              ? `See your watching status, request extra time, and browse ${terms.new_arrivals}.`
+              : "See your watching status, active devices, and viewing requests."
         }
         actions={
           <Button

@@ -715,7 +715,7 @@ func (s *Service) ExecuteHouseholdQuickAction(
 		if !viewer.Admin && !scope.bin.AllowStopStreams {
 			return HouseholdQuickActionResult{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 		}
-		if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Pausing or unpausing playback"); err != nil {
+		if err := s.requireTimeControlScopes(ctx, "Pausing or unpausing playback"); err != nil {
 			return HouseholdQuickActionResult{}, err
 		}
 	}

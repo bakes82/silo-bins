@@ -103,7 +103,10 @@ const refreshedCapabilities: ServerCapabilities = {
 };
 
 const state = {
-  currentCaps: restrictedCapabilities,
+  currentCaps: {
+    ...restrictedCapabilities,
+    sessions_control: new URLSearchParams(location.search).has("control"),
+  },
   refreshCalls: 0,
 };
 Object.assign(window, { scopeGatingState: state });
@@ -246,6 +249,9 @@ api.getHouseholdSummary = async () =>
         today_bonus_minutes: 0,
         can_quick_grant_time: true,
         can_quick_pause: true,
+        active_freeze: new URLSearchParams(location.search).has("paused")
+          ? { scope: "person", reason: "Test pause" }
+          : null,
       },
     ],
     pending_approvals: { pending_count: 0, asks: [], media_requests: [] },

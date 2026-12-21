@@ -393,7 +393,7 @@ export function BinConsole({
   const canInvitations = hasCap("invitations");
   const canMonitorRead = hasCap("monitor_read");
   const canSessionsControl = hasCap("sessions_control");
-  const showTimeControlsTab = canSessionsControl || canMonitorRead;
+  const showTimeControlsTab = canUsers || canSessionsControl || canMonitorRead || hasCap("sessions_summary");
   const showPassesTab = canUsers || canProfiles || canCatalogRead;
 
   const familyTabs = useMemo<ReadonlyArray<SegmentedTabItem<FamilySubSection>>>(() => {

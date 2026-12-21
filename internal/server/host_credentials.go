@@ -39,12 +39,12 @@ func credentialsFromHost(host func() hostCredentialSource, legacyURL, legacyKey 
 				return siloclient.Credential{BaseURL: legacyURL, Token: legacyKey}, nil
 			}
 			if errors.Is(err, runtimehost.ErrHostAPINotGranted) {
-				return siloclient.Credential{}, fmt.Errorf("approve Bins permissions in Admin -> Plugins: %w", errors.Join(err, &siloclient.APIError{Status: http.StatusUnauthorized, Detail: "Bins host API access is not granted"}))
+				return siloclient.Credential{}, fmt.Errorf("approve Bins permissions in Admin -> Plugins: %w", errors.Join(err, &siloclient.APIError{Status: http.StatusForbidden, Detail: "Bins host API access is not granted"}))
 			}
 			return siloclient.Credential{}, err
 		}
 		if credential == nil {
-			return siloclient.Credential{}, errors.Join(runtimehost.ErrHostAPINotGranted, &siloclient.APIError{Status: http.StatusUnauthorized, Detail: "Bins host API access is not granted"})
+			return siloclient.Credential{}, errors.Join(runtimehost.ErrHostAPINotGranted, &siloclient.APIError{Status: http.StatusForbidden, Detail: "Bins host API access is not granted"})
 		}
 		return siloclient.Credential{BaseURL: credential.BaseURL, Token: credential.Token, Scopes: credential.Scopes, HostManaged: true}, nil
 	}

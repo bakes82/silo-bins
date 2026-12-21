@@ -363,12 +363,14 @@ export function BinTimeControlsTab({ overview, onRefreshOverview }: BinTimeContr
   const { terms } = useTerms();
   const { hasCap } = useServerCapabilities();
   const canSessionsControl = hasCap("sessions_control");
+  const canSeeSessions = hasCap("sessions_summary") || hasCap("monitor_read");
+  const canEnforce = canSessionsControl && canSeeSessions;
   const { bin } = overview;
   const subGroups = useMemo(() => overview.sub_groups ?? [], [overview.sub_groups]);
   const members = useMemo(() => overview.members ?? [], [overview.members]);
   const isHelper = overview.viewer_role === "helper";
-  const canEditRules = !isHelper && !overview.read_only_profile && canSessionsControl;
-  const canOperateDayToDay = !overview.read_only_profile && canSessionsControl;
+  const canEditRules = !isHelper && !overview.read_only_profile && canEnforce;
+  const canOperateDayToDay = !overview.read_only_profile && canEnforce;
 
   const [view, setView] = useState<BinTimeControlsView | null>(null);
   const [routines, setRoutines] = useState<FamilyRoutine[]>([]);
@@ -1179,16 +1181,17 @@ export function BinTimeControlsTab({ overview, onRefreshOverview }: BinTimeContr
 
       {error && <ErrorBanner message={error} onRetry={() => void load(false)} />}
 
-      {!canSessionsControl && (
+      {!canEnforce && (
         <div
           role="status"
           className="border-warning/35 bg-warning/10 text-warning-label flex items-start gap-2.5 rounded-xl border px-4 py-2.5 text-xs"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div className="min-w-0 leading-relaxed">
-            <strong>Read-only view:</strong> Editing {terms.schedules.toLowerCase()} and stopping
-            or pausing live streams require the{" "}
-            <code className="font-mono">admin:sessions:control</code> permission.
+            <strong>Enforcement suspended — read-only view:</strong> Stored {terms.schedules.toLowerCase()} remain configured, but the watchdog cannot enforce them.
+            {!canSessionsControl && <> Approve <code className="font-mono">admin:sessions:control</code> for playback control.</>}
+            {!canSeeSessions && <> Session visibility also requires <code className="font-mono">admin:sessions:summary:read</code> or <code className="font-mono">admin:monitor:read</code>.</>}
+            {" "}Ask the server administrator to review Bins permissions.
           </div>
         </div>
       )}
@@ -1298,8 +1301,8 @@ export function BinTimeControlsTab({ overview, onRefreshOverview }: BinTimeContr
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">
                             <span className="truncate text-sm font-semibold">{rt.name}</span>
-                            <Badge variant={rt.enabled ? "success" : "secondary"} className="text-[0.65rem]">
-                              {rt.enabled ? "Active" : "Paused"}
+                            <Badge variant={rt.enabled ? (canEnforce ? "success" : "warning") : "secondary"} className="text-[0.65rem]">
+                              {rt.enabled ? (canEnforce ? "Active" : "Configured · Suspended") : "Paused"}
                             </Badge>
                           </div>
                           <span className="text-muted-foreground text-[0.7rem]">{rt.timezone}</span>
@@ -1464,7 +1467,7 @@ export function BinTimeControlsTab({ overview, onRefreshOverview }: BinTimeContr
       {viewMode !== "bank" && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard
-            label="Active Rules"
+            label="Enabled Rules"
             value={summary?.active_rules ?? 0}
             icon={Clock}
             subtext={`of ${rules.length} configured rule${rules.length === 1 ? "" : "s"}`}
@@ -1477,13 +1480,13 @@ export function BinTimeControlsTab({ overview, onRefreshOverview }: BinTimeContr
               (summary?.frozen_count ?? 0) > 0 ? (
                 <Badge variant="info">
                   <Snowflake className="h-3 w-3" />
-                  Paused
+                  {canEnforce ? "Paused" : "Suspended"}
                 </Badge>
               ) : undefined
             }
             subtext={
               (summary?.frozen_count ?? 0) > 0
-                ? "Playback paused for frozen scopes"
+                ? canEnforce ? "Playback paused for frozen scopes" : "Freeze configured; enforcement suspended"
                 : "No active manual freezes"
             }
           />
@@ -2112,7 +2115,9 @@ export function BinTimeControlsTab({ overview, onRefreshOverview }: BinTimeContr
             const isBusy = busyRuleId === rule.id;
             const scope = resolveScopeMeta(rule, subGroups, members, terms);
             const ScopeIcon = scope.icon;
-            const statusMeta = ruleStatusBadge(rule, terms.schedule_closed);
+            const statusMeta = rule.enabled && (!canEnforce || rule.enforcement_suspended)
+              ? { variant: "warning" as const, icon: AlertTriangle, label: "Configured · Suspended" }
+              : ruleStatusBadge(rule, terms.schedule_closed);
             const StatusIcon = statusMeta.icon;
             const devBadges = getRuleDeviceFilterBadges(rule);
             const DevIcon = devBadges?.icon;

@@ -38,7 +38,28 @@ supplies API access automatically; no server URL or personal API key is required
 Bins requires `admin:users` and `admin:access-groups:read`. Profile management,
 collections, Home sections, catalog reads, subgroup management, invitations,
 request moderation, session telemetry, and session controls are optional grants.
-Features without their grants stay unavailable.
+Features without their grants stay unavailable. The owner permission checklist groups
+related grants, links feature prerequisites, and separates explicitly approved scopes
+from effective access supplied by another scope.
+
+Gate Hours watchdog enforcement needs `admin:sessions:control` and either
+`admin:sessions:summary:read` or `admin:monitor:read`. Stored rules remain visible
+when enforcement is suspended; the watchdog reports the missing prerequisites.
+History-based budgets still follow their configured degraded-history policy when
+monitoring is unavailable. Fresh Harvest only needs catalog access; title unlocks
+also need profile editing.
+
+Before withdrawing `admin:users:profiles`, end active title-unlock passes and
+verify cleanup in **Owner → Service Health & Notices**. Revocation blocks new
+upstream operations but does not remove title allowances already applied in Silo.
+The owner recovery panel lists active unlocks and pending cleanup, including passes
+from removed Bins. Restore profile permission, then retry cleanup. The retry uses
+current permissions and preserves pending records until removal succeeds; expiry
+is not enforced independently by Silo today.
+
+Bins resolves host grants on each capability decision. Open pages refresh on focus,
+permission-denied responses, and once per minute while visible. Optional grants
+remain independently selectable; withdrawing one does not withdraw its related grants.
 
 An update requiring additional permissions waits for administrator approval.
 New optional permissions remain unapproved until the administrator grants them.

@@ -28,10 +28,11 @@ const (
 	ScopeAdminSessionsControl       = "admin:sessions:control"
 )
 
-// AllBinScopeKeys lists the 11 Silo API key scopes probed by Silo Bins in
+// AllBinScopeKeys lists the 12 Silo API key scopes probed by Silo Bins in
 // deterministic order.
 var AllBinScopeKeys = []string{
 	ScopeAdminUsers,
+	ScopeAdminAccessGroupsRead,
 	ScopeAdminUsersProfiles,
 	ScopeAdminUsersCollections,
 	ScopeAdminUsersSections,
@@ -228,10 +229,6 @@ func (c *Client) tryIntrospectScopes(ctx context.Context) (ScopeProbeResult, boo
 	for _, key := range AllBinScopeKeys {
 		scopes[key] = wildcard || grantedSet[key]
 	}
-	// Silo's admin:monitor:read also covers sessions summary reads.
-	if scopes[ScopeAdminMonitorRead] {
-		scopes[ScopeAdminSessionsSummaryRead] = true
-	}
 
 	rateTier := strings.TrimSpace(payload.RateTier)
 	if rateTier == "" && payload.APIKey != nil {
@@ -264,21 +261,10 @@ func (c *Client) ProbeGrantedScopes(ctx context.Context) (ScopeProbeResult, erro
 		return ScopeProbeResult{}, fmt.Errorf("silo-bins plugin is not configured (missing silo_base_url or api_key)")
 	}
 
-	if c.credentials != nil {
-		credential, err := c.credential(ctx)
-		if err != nil {
-			return ScopeProbeResult{}, err
-		}
-		if credential.HostManaged {
-			scopes := make(map[string]bool, len(AllBinScopeKeys))
-			for _, scope := range AllBinScopeKeys {
-				scopes[scope] = false
-			}
-			for _, scope := range credential.Scopes {
-				scopes[scope] = true
-			}
-			return ScopeProbeResult{Scopes: scopes, AccessGroupsRead: scopes[ScopeAdminAccessGroupsRead] || scopes[ScopeAdminAccessGroupsSubgroups], Source: "host_grants"}, nil
-		}
+	if granted, managed, err := c.HostGrantedScopes(ctx); err != nil {
+		return ScopeProbeResult{}, err
+	} else if managed {
+		return granted, nil
 	}
 	if introspected, ok, err := c.tryIntrospectScopes(ctx); err != nil {
 		return ScopeProbeResult{}, err
@@ -336,11 +322,7 @@ func (c *Client) ProbeGrantedScopes(ctx context.Context) (ScopeProbeResult, erro
 					}
 				}
 			case status == http.StatusForbidden:
-				if spec.scope == ScopeAdminAccessGroupsRead {
-					accessGroupsRead = false
-				} else {
-					scopes[spec.scope] = false
-				}
+				scopes[spec.scope] = false
 			case (status >= 200 && status < 300) ||
 				status == http.StatusBadRequest ||
 				status == http.StatusNotFound ||
@@ -349,10 +331,9 @@ func (c *Client) ProbeGrantedScopes(ctx context.Context) (ScopeProbeResult, erro
 				status == http.StatusPreconditionFailed ||
 				status == http.StatusUnprocessableEntity ||
 				status == http.StatusPreconditionRequired:
+				scopes[spec.scope] = true
 				if spec.scope == ScopeAdminAccessGroupsRead {
 					accessGroupsRead = true
-				} else {
-					scopes[spec.scope] = true
 				}
 			default:
 				probeErrors[spec.scope] = fmt.Sprintf("HTTP %d from %s %s", status, spec.method, spec.path)
@@ -383,4 +364,27 @@ func (c *Client) ProbeGrantedScopes(ctx context.Context) (ScopeProbeResult, erro
 		RateTier:         rateTier,
 		ProbeErrors:      probeErrors,
 	}, nil
+}
+
+// HostGrantedScopes resolves the current authoritative grant without endpoint
+// probes. Older hosts using explicit legacy credentials return managed=false.
+func (c *Client) HostGrantedScopes(ctx context.Context) (ScopeProbeResult, bool, error) {
+	if c.credentials == nil {
+		return ScopeProbeResult{}, false, nil
+	}
+	credential, err := c.credential(ctx)
+	if err != nil {
+		return ScopeProbeResult{}, true, err
+	}
+	if !credential.HostManaged {
+		return ScopeProbeResult{}, false, nil
+	}
+	scopes := make(map[string]bool, len(AllBinScopeKeys))
+	for _, scope := range AllBinScopeKeys {
+		scopes[scope] = false
+	}
+	for _, scope := range credential.Scopes {
+		scopes[scope] = true
+	}
+	return ScopeProbeResult{Scopes: scopes, AccessGroupsRead: scopes[ScopeAdminAccessGroupsRead] || scopes[ScopeAdminAccessGroupsSubgroups], Source: "host_grants", CheckedAt: time.Now().UTC()}, true, nil
 }

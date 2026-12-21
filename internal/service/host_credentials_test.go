@@ -49,7 +49,7 @@ func TestRefreshingHostGrantsClearsRemovedOptionalPermissions(t *testing.T) {
 		t.Fatal("initial control grant was not recognized")
 	}
 	grants = []string{siloclient.ScopeAdminUsers, siloclient.ScopeAdminAccessGroupsRead}
-	caps := svc.getServerCapabilities(context.Background(), true)
+	caps := svc.getServerCapabilities(context.Background(), false)
 	if caps.SessionsControl || caps.Scopes[siloclient.ScopeAdminSessionsControl] {
 		t.Fatal("removed optional grant remained enabled after refresh")
 	}

@@ -19,6 +19,8 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { api, getErrorMessage } from "@/api";
+import { PermissionDependencies } from "@/surfaces/PermissionDependencies";
+import { TitleUnlockRecoveryPanel } from "@/surfaces/TitleUnlockRecoveryPanel";
 import { EmptyPanel } from "@/components/StateScreens";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -229,7 +231,7 @@ export function OwnerHealthPanel({
       const grantedCount = items.filter((i) => i.granted).length;
       toast.success(
         items.length > 0
-          ? `Scopes re-checked: ${grantedCount}/${items.length} granted.`
+          ? `Scopes re-checked: ${grantedCount}/${items.length} effective.`
           : "Silo permissions refreshed.",
       );
       await onRefresh();
@@ -240,14 +242,13 @@ export function OwnerHealthPanel({
     }
   }
 
-  const effectiveCaps = health?.server_capabilities?.checked
-    ? health.server_capabilities
-    : capabilities;
+  const effectiveCaps = capabilities.checked ? capabilities : health?.server_capabilities ?? capabilities;
   const scopeItems = effectiveCaps.scope_items ?? [];
   const grantedScopeCount = scopeItems.filter((item) => item.granted).length;
 
   return (
     <div className="space-y-6">
+      <TitleUnlockRecoveryPanel recovery={health?.title_unlock_recovery} onRefresh={onRefresh} />
       {/* 1. Service Component Health Diagnostics (Owner Only) */}
       <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -399,7 +400,7 @@ export function OwnerHealthPanel({
                   variant={grantedScopeCount === scopeItems.length ? "success" : "warning"}
                   className="tabular-nums"
                 >
-                  {grantedScopeCount} / {scopeItems.length} granted
+                  {grantedScopeCount} / {scopeItems.length} effective
                 </Badge>
               )}
               {effectiveCaps.source && (
@@ -408,15 +409,15 @@ export function OwnerHealthPanel({
                     ? "Approved plugin grants"
                     : effectiveCaps.source === "introspection"
                       ? "Native introspection"
-                      : effectiveCaps.source === "unauthorized"
+                      : (effectiveCaps.source === "unauthorized" || effectiveCaps.source === "host_denied")
                         ? "Access not authorized"
                         : "Endpoint probe"}
                 </Badge>
               )}
             </CardTitle>
             <CardDescription>
-              Silo Bins automatically hides navigation tabs, controls, and background sync jobs for
-              any permission not granted to this plugin.
+              Review permissions by feature and follow linked prerequisites. Background jobs may
+              continue running, but revoked upstream operations remain blocked.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -444,45 +445,7 @@ export function OwnerHealthPanel({
               granted scopes.
             </p>
           ) : (
-            <div className="grid gap-2.5 md:grid-cols-2">
-              {scopeItems.map((item) => (
-                <div
-                  key={item.scope}
-                  className="border-border bg-surface/50 flex flex-col gap-1.5 rounded-xl border p-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <code className="text-foreground text-xs font-semibold">{item.scope}</code>
-                    <div className="flex items-center gap-1.5">
-                      <Badge variant="outline" className="px-1.5 py-0 text-[0.625rem]">
-                        {item.required ? "Required" : "Optional"}
-                      </Badge>
-                      <Badge
-                        variant={item.granted ? "success" : "warning"}
-                        className="px-1.5 py-0 text-[0.625rem]"
-                      >
-                        {item.granted ? "Granted" : "Missing"}
-                      </Badge>
-                    </div>
-                  </div>
-                  <p className="text-muted-foreground text-xs leading-snug">{item.summary}</p>
-                  {item.affected_features && item.affected_features.length > 0 && (
-                    <div className="flex flex-wrap gap-1 pt-0.5">
-                      {item.affected_features.map((feat) => (
-                        <span
-                          key={feat}
-                          className="bg-secondary/70 text-secondary-foreground rounded-md px-1.5 py-0.5 text-[0.65rem]"
-                        >
-                          {feat}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {item.note && (
-                    <p className="text-warning-label text-[0.7rem] leading-snug">{item.note}</p>
-                  )}
-                </div>
-              ))}
-            </div>
+            <PermissionDependencies capabilities={effectiveCaps} />
           )}
         </CardContent>
       </Card>

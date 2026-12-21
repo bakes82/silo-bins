@@ -2,10 +2,15 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"testing"
 
+	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	"github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/runtimehost"
+	"github.com/bakes82/silo-bins/internal/service"
+	"github.com/bakes82/silo-bins/internal/siloclient"
 )
 
 type fakeHostCredentialSource struct {
@@ -53,5 +58,24 @@ func TestHostCredentialReplacesConfiguredLegacyKey(t *testing.T) {
 	source.err = runtimehost.ErrHostAPINotGranted
 	if credential, err = provider(context.Background()); !errors.Is(err, runtimehost.ErrHostAPINotGranted) || credential.Token != "" {
 		t.Fatalf("revoked access: %+v %v", credential, err)
+	}
+	if !siloclient.IsStatus(err, http.StatusForbidden) || errorResponse(err).StatusCode != http.StatusForbidden {
+		t.Errorf("plugin grant denial incorrectly expires viewer authentication: %v", err)
+	}
+	svc, err := service.New(service.Config{DataDir: t.TempDir(), CredentialProvider: provider})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	resp, err := New(svc).Handle(context.Background(), &pluginv1.HandleHTTPRequest{Method: "GET", Path: "/api/bootstrap", Headers: map[string]string{"X-Silo-User-Id": "1", "X-Silo-User-Role": "admin"}})
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("permission refresh lost authenticated bootstrap: %+v, %v", resp, err)
+	}
+	var boot service.BootstrapResponse
+	if err := json.Unmarshal(resp.Body, &boot); err != nil {
+		t.Fatal(err)
+	}
+	if !boot.Configured || boot.Viewer.UserID != 1 || !boot.ServerCapabilities.Checked || boot.ServerCapabilities.Users || boot.ServerCapabilities.Source != "host_denied" {
+		t.Fatalf("bootstrap did not preserve viewer with denied plugin grants: %+v", boot)
 	}
 }

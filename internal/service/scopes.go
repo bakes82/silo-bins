@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"sort"
 	"strings"
@@ -25,6 +26,8 @@ type ScopeStatusItem struct {
 	Scope            string   `json:"scope"`
 	Required         bool     `json:"required"`
 	Granted          bool     `json:"granted"`
+	ExplicitGranted  *bool    `json:"explicit_granted,omitempty"`
+	EffectiveVia     []string `json:"effective_via,omitempty"`
 	Summary          string   `json:"summary"`
 	AffectedFeatures []string `json:"affected_features"`
 	Note             string   `json:"note,omitempty"`
@@ -53,6 +56,7 @@ type ServerCapabilities struct {
 	MonitorRead      bool `json:"monitor_read"`
 	SessionsSummary  bool `json:"sessions_summary"`
 	SessionsControl  bool `json:"sessions_control"`
+	TimeControls     bool `json:"time_controls"`
 
 	ScopeItems []ScopeStatusItem `json:"scope_items,omitempty"`
 }
@@ -79,6 +83,11 @@ func cloneServerCapabilities(c ServerCapabilities) ServerCapabilities {
 		out.ScopeItems = make([]ScopeStatusItem, len(c.ScopeItems))
 		for i, item := range c.ScopeItems {
 			cp := item
+			if item.ExplicitGranted != nil {
+				value := *item.ExplicitGranted
+				cp.ExplicitGranted = &value
+			}
+			cp.EffectiveVia = append([]string(nil), item.EffectiveVia...)
 			if item.AffectedFeatures != nil {
 				cp.AffectedFeatures = append([]string(nil), item.AffectedFeatures...)
 			}
@@ -130,7 +139,7 @@ func buildScopeStatusItems(caps ServerCapabilities, terms store.TerminologyTerms
 		sessionsSummaryNote = fmt.Sprintf("Provides lightweight live stream counts when %s is omitted.", siloclient.ScopeAdminMonitorRead)
 	}
 
-	return []ScopeStatusItem{
+	items := []ScopeStatusItem{
 		{
 			Scope:    siloclient.ScopeAdminUsers,
 			Required: true,
@@ -143,6 +152,14 @@ func buildScopeStatusItems(caps ServerCapabilities, terms store.TerminologyTerms
 				"Member Lifecycle",
 			},
 			Note: probeNote(siloclient.ScopeAdminUsers, ""),
+		},
+		{
+			Scope:            siloclient.ScopeAdminAccessGroupsRead,
+			Required:         true,
+			Granted:          caps.AccessGroupsRead,
+			Summary:          fmt.Sprintf("Read Access Groups to map and authorize %s membership.", t.GroupSingular),
+			AffectedFeatures: []string{fmt.Sprintf("%s Setup", t.GroupSingular), "Membership"},
+			Note:             probeNote(siloclient.ScopeAdminAccessGroupsRead, ""),
 		},
 		{
 			Scope:    siloclient.ScopeAdminAccessGroupsSubgroups,
@@ -261,9 +278,23 @@ func buildScopeStatusItems(caps ServerCapabilities, terms store.TerminologyTerms
 				t.Broadcast,
 				"Stop / Pause / Message Streams",
 			},
-			Note: probeNote(siloclient.ScopeAdminSessionsControl, ""),
+			Note: probeNote(siloclient.ScopeAdminSessionsControl, "Gate Hours also requires admin:sessions:summary:read or admin:monitor:read to find sessions to enforce."),
 		},
 	}
+	for i := range items {
+		item := &items[i]
+		if caps.Source == "host_grants" || caps.Source == "host_denied" || caps.Source == "introspection" {
+			explicit := caps.Scopes[item.Scope]
+			item.ExplicitGranted = &explicit
+		}
+		if item.Scope == siloclient.ScopeAdminSessionsSummaryRead && caps.MonitorRead {
+			item.EffectiveVia = []string{siloclient.ScopeAdminMonitorRead}
+		}
+		if item.Scope == siloclient.ScopeAdminAccessGroupsRead && caps.Subgroups {
+			item.EffectiveVia = []string{siloclient.ScopeAdminAccessGroupsSubgroups}
+		}
+	}
+	return items
 }
 
 func buildServerCapabilities(
@@ -288,7 +319,7 @@ func buildServerCapabilities(
 		scopes[key] = false
 	}
 
-	accessGroupsRead := res.AccessGroupsRead || scopes[siloclient.ScopeAdminAccessGroupsSubgroups]
+	accessGroupsRead := res.AccessGroupsRead || scopes[siloclient.ScopeAdminAccessGroupsRead] || scopes[siloclient.ScopeAdminAccessGroupsSubgroups]
 	if !accessGroupsRead && res.ProbeErrors != nil && res.ProbeErrors[siloclient.ScopeAdminAccessGroupsRead] != "" {
 		if prev != nil && prev.Checked {
 			accessGroupsRead = prev.AccessGroupsRead
@@ -327,6 +358,7 @@ func buildServerCapabilities(
 		MonitorRead:      scopes[siloclient.ScopeAdminMonitorRead],
 		SessionsSummary:  scopes[siloclient.ScopeAdminMonitorRead] || scopes[siloclient.ScopeAdminSessionsSummaryRead],
 		SessionsControl:  scopes[siloclient.ScopeAdminSessionsControl],
+		TimeControls:     scopes[siloclient.ScopeAdminSessionsControl] && (scopes[siloclient.ScopeAdminMonitorRead] || scopes[siloclient.ScopeAdminSessionsSummaryRead]),
 	}
 	caps.ScopeItems = buildScopeStatusItems(caps, terms)
 	return caps
@@ -368,6 +400,29 @@ func (s *Service) getServerCapabilities(ctx context.Context, forceRefresh bool) 
 	}
 	cacheKey := s.currentCapabilityKey()
 	terms := s.currentTerms()
+	// Managed grants can change independently of configuration. Resolve them on
+	// every capability decision; only legacy endpoint probes use the TTL cache.
+	if res, managed, err := cl.HostGrantedScopes(ctx); managed {
+		caps := buildServerCapabilities(res, nil, terms)
+		if err != nil {
+			caps.Source = "host_unavailable"
+			if siloclient.IsStatus(err, http.StatusUnauthorized) || siloclient.IsStatus(err, http.StatusForbidden) {
+				caps.Source = "host_denied"
+			}
+			caps.ProbeErrors = map[string]string{"auth": err.Error()}
+			caps.ScopeItems = buildScopeStatusItems(caps, terms)
+		}
+		s.capMu.Lock()
+		changed := !maps.Equal(s.capCache.Scopes, caps.Scopes) || s.capCache.Source != caps.Source
+		s.capCache = cloneServerCapabilities(caps)
+		s.capFetchedAt = time.Now()
+		s.capCacheKey = cacheKey
+		s.capMu.Unlock()
+		if changed {
+			s.invalidateReadCache()
+		}
+		return caps
+	}
 
 	if !forceRefresh {
 		s.capMu.RLock()
@@ -544,6 +599,12 @@ func (s *Service) requireScope(ctx context.Context, scopeKey, featureLabel strin
 			Message: "Silo API access is not authorized. Review the plugin permissions.",
 		}
 	}
+	if caps.Source == "host_unavailable" {
+		return &Error{Status: http.StatusServiceUnavailable, Message: "Current plugin permissions could not be verified. Try again when Silo is reachable."}
+	}
+	if caps.Source == "host_denied" {
+		return errForbidden("Silo API access has not been granted to Bins. Review the plugin permissions.")
+	}
 	if isScopeConfirmedMissing(caps, scopeKey) {
 		label := strings.TrimSpace(featureLabel)
 		if label == "" {
@@ -562,20 +623,6 @@ func (s *Service) hasScope(ctx context.Context, scopeKey string) bool {
 		return false
 	}
 	cacheKey := s.currentCapabilityKey()
-	s.capMu.RLock()
-	if s.capCache.Checked && s.capCacheKey == cacheKey && !s.capFetchedAt.IsZero() {
-		ttl := s.capTTL
-		if ttl <= 0 {
-			ttl = serverCapabilitiesTTL
-		}
-		if time.Since(s.capFetchedAt) < ttl {
-			missing := isScopeConfirmedMissing(s.capCache, scopeKey)
-			s.capMu.RUnlock()
-			return !missing
-		}
-	}
-	s.capMu.RUnlock()
-
 	if ctx == nil || ctx.Err() != nil {
 		// Never block or treat a cancelled/expired context as a missing scope;
 		// fall back to last known cached value if available.
@@ -739,4 +786,29 @@ func testConfigurationWithProbe(ctx context.Context, cfg Config) (bool, string, 
 	}
 	scopeSummary := summarizeOptionalScopeProbe(probeRes)
 	return true, fmt.Sprintf("Connected to Silo (%d access groups, %d accounts visible; %s).", len(groups), len(users), scopeSummary), probeRes, true
+}
+
+// A missing visibility grant prevents enforcement even when stopping sessions is allowed.
+func timeControlMissingPermissions(caps ServerCapabilities) []string {
+	missing := []string{}
+	if !caps.Checked {
+		return missing
+	}
+	if !caps.SessionsControl {
+		missing = append(missing, siloclient.ScopeAdminSessionsControl)
+	}
+	if !caps.SessionsSummary {
+		missing = append(missing, siloclient.ScopeAdminSessionsSummaryRead, siloclient.ScopeAdminMonitorRead)
+	}
+	return missing
+}
+
+func (s *Service) requireTimeControlScopes(ctx context.Context, feature string) error {
+	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, feature); err != nil {
+		return err
+	}
+	if !s.hasSessionsSummaryScope(ctx) {
+		return errForbidden(feature + " requires admin:sessions:summary:read or admin:monitor:read to find sessions to enforce.")
+	}
+	return nil
 }

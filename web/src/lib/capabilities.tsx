@@ -5,10 +5,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
+import { api, onPermissionDenied } from "@/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,7 +27,8 @@ export type CapabilityFlag =
   | "requests_moderate"
   | "monitor_read"
   | "sessions_summary"
-  | "sessions_control";
+  | "sessions_control"
+  | "time_controls";
 
 export const DEFAULT_SERVER_CAPABILITIES: ServerCapabilities = {
   checked: false,
@@ -45,6 +48,7 @@ export const DEFAULT_SERVER_CAPABILITIES: ServerCapabilities = {
   monitor_read: true,
   sessions_summary: true,
   sessions_control: true,
+  time_controls: true,
   scope_items: [],
 };
 
@@ -71,6 +75,7 @@ function normalizeCapabilities(raw?: ServerCapabilities | null): ServerCapabilit
     monitor_read: Boolean(raw.monitor_read),
     sessions_summary: Boolean(raw.sessions_summary || raw.monitor_read),
     sessions_control: Boolean(raw.sessions_control),
+    time_controls: Boolean(raw.sessions_control && (raw.sessions_summary || raw.monitor_read)),
     scope_items: raw.scope_items ?? [],
   };
 }
@@ -97,15 +102,69 @@ export function CapabilitiesProvider({ initial, children }: CapabilitiesProvider
     normalizeCapabilities(initial),
   );
 
-  useEffect(() => {
-    if (initial !== undefined) {
-      setCapabilitiesState(normalizeCapabilities(initial));
-    }
-  }, [initial]);
-
+  const revision = useRef(0);
   const setCapabilities = useCallback((next: ServerCapabilities | null | undefined) => {
-    setCapabilitiesState(normalizeCapabilities(next));
+    revision.current++;
+    setCapabilitiesState((previous) => {
+      // Failed or older background reads must not undo a newer explicit review.
+      if (previous.checked && !next?.checked) return previous;
+      const previousTime = Date.parse(previous.checked_at ?? "");
+      const nextTime = Date.parse(next?.checked_at ?? "");
+      if (Number.isFinite(previousTime) && Number.isFinite(nextTime) && nextTime < previousTime)
+        return previous;
+      return normalizeCapabilities(next);
+    });
   }, []);
+
+  useEffect(() => {
+    if (initial !== undefined) setCapabilities(initial);
+  }, [initial, setCapabilities]);
+
+  useEffect(() => {
+    let disposed = false;
+    let inFlight: AbortController | null = null;
+    let lastDeniedRefresh = -Infinity;
+    const refresh = async () => {
+      if (disposed || inFlight) return;
+      const controller = new AbortController();
+      inFlight = controller;
+      const startedAtRevision = revision.current;
+      const timeout = window.setTimeout(() => controller.abort(), 15_000);
+      try {
+        const data = await api.bootstrap({ signal: controller.signal });
+        if (!disposed && !controller.signal.aborted && revision.current === startedAtRevision) {
+          setCapabilities(data.server_capabilities);
+        }
+      } catch {
+        // Preserve the last checked snapshot on transient transport failure.
+        // Session expiry still propagates through apiFetch's global listener.
+      } finally {
+        window.clearTimeout(timeout);
+        inFlight = null;
+      }
+    };
+    const refreshVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    const unsubscribe = onPermissionDenied(() => {
+      // Several requests can fail together, including requests made when a
+      // changed capability snapshot rerenders a feature. Bound that feedback.
+      if (Date.now() - lastDeniedRefresh < 5_000) return;
+      lastDeniedRefresh = Date.now();
+      void refresh();
+    });
+    const poll = window.setInterval(refreshVisible, 60_000);
+    window.addEventListener("focus", refreshVisible);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      disposed = true;
+      inFlight?.abort();
+      window.clearInterval(poll);
+      window.removeEventListener("focus", refreshVisible);
+      document.removeEventListener("visibilitychange", refreshVisible);
+      unsubscribe();
+    };
+  }, [setCapabilities]);
 
   const hasCap = useCallback(
     (flag: CapabilityFlag) => {

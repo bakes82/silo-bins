@@ -218,7 +218,8 @@ export function MemberHomeSection({
 }: MemberHomeSectionProps) {
   const { terms } = useTerms();
   const { hasCap } = useServerCapabilities();
-  const canTitlePassAndArrivals = hasCap("catalog_read") && hasCap("profiles");
+  const canArrivals = hasCap("catalog_read");
+  const canTitlePass = canArrivals && hasCap("profiles");
   const policy = status.effective_policy;
   const qa = status.quick_actions;
   const newThisWeek = status.new_this_week ?? [];
@@ -270,7 +271,7 @@ export function MemberHomeSection({
           </Button>
         )}
 
-        {canTitlePassAndArrivals && qa.can_ask_title_pass && (
+        {canTitlePass && qa.can_ask_title_pass && (
           <Button
             type="button"
             variant={qa.can_ask_extra_time || qa.can_redeem_time_bank ? "outline" : "default"}
@@ -410,7 +411,7 @@ export function MemberHomeSection({
       )}
 
       {/* 4. New Arrivals (profile-filtered arrivals) */}
-      {canTitlePassAndArrivals && (
+      {canArrivals && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
             <div>

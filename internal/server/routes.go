@@ -158,6 +158,12 @@ func (s *Server) dispatchAPI(ctx context.Context, method, path string, req *plug
 	// --- Owner Setup (/api/owner/...) ---
 	if segs[1] == "owner" {
 		switch {
+		case len(segs) == 3 && segs[2] == "title-unlock-recovery" && method == http.MethodGet:
+			out, err := s.svc.GetOwnerTitleUnlockRecovery(ctx, viewer)
+			return respond(http.StatusOK, out, err)
+		case len(segs) == 5 && segs[2] == "title-unlock-recovery" && segs[4] == "retry" && method == http.MethodPost:
+			out, err := s.svc.RetryOwnerTitleUnlockRecovery(ctx, segs[3], viewer)
+			return respond(http.StatusOK, out, err)
 		case len(segs) == 3 && segs[2] == "overview" && method == http.MethodGet:
 			out, err := s.svc.GetOwnerOverview(ctx, viewer)
 			return respond(http.StatusOK, out, err)

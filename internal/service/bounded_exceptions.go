@@ -326,7 +326,7 @@ func (s *Service) CreateFinishCurrentItemException(
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return store.FinishCurrentItemException{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
-	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Finish current item exceptions"); err != nil {
+	if err := s.requireTimeControlScopes(ctx, "Finish current item exceptions"); err != nil {
 		return store.FinishCurrentItemException{}, err
 	}
 	defer s.invalidateReadCache()
@@ -535,7 +535,7 @@ func (s *Service) RevokeFinishCurrentItemException(ctx context.Context, binID, e
 	if !viewer.Admin && !scope.bin.AllowStopStreams {
 		return store.FinishCurrentItemException{}, errForbidden("Live Stream Controls are disabled for this Bin.")
 	}
-	if err := s.requireScope(ctx, siloclient.ScopeAdminSessionsControl, "Finish current item exceptions"); err != nil {
+	if err := s.requireTimeControlScopes(ctx, "Finish current item exceptions"); err != nil {
 		return store.FinishCurrentItemException{}, err
 	}
 	defer s.invalidateReadCache()
