@@ -506,7 +506,7 @@ export function MovieNightDialog({
             <p className="text-muted-foreground ps-10 text-xs">
               {canUnlockTitle
                 ? `Separate from extra viewing time. Pre-existing permanent title permissions are never removed when the ${terms.group_watch_pass} ends.`
-                : "Requires the admin:users:profiles Silo API key scope. Remove rating-blocked profiles to proceed."}
+                : "Requires the admin:users:profiles Silo permission. Remove rating-blocked profiles to proceed."}
             </p>
           </div>
 

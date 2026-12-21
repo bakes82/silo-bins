@@ -31,20 +31,29 @@ Streamlined 4-item navigation (**Home**, **Requests**, **Members**, **Settings**
 
 ---
 
-## Required Least-Privilege Silo API Key Scopes
+## Silo permissions
 
-Create a scoped API key in Silo (**Admin → API Keys**), set its rate tier to **Elevated** (recommended for mirror sync & Home pushes), and grant only:
+Install Bins and approve its requested permissions in **Admin → Plugins**. Silo
+supplies API access automatically; no server URL or personal API key is required.
+Bins requires `admin:users` and `admin:access-groups:read`. Profile management,
+collections, Home sections, catalog reads, subgroup management, invitations,
+request moderation, session telemetry, and session controls are optional grants.
+Features without their grants stay unavailable.
 
-- `admin:users`
-- `admin:users:profiles`
-- `admin:users:collections`
-- `admin:users:sections`
-- `admin:users:catalog:read`
-- `admin:access-groups:subgroups`
-- `admin:invitations`
-- `admin:requests:moderate`
-- `admin:monitor:read` *(or `admin:sessions:summary:read` for read-only telemetry)*
-- `admin:sessions:control` *(optional — required for live stream stop/message & time-rule enforcement)*
+An update requiring additional permissions waits for administrator approval.
+New optional permissions remain unapproved until the administrator grants them.
+Bins reads current credentials from the host before each API operation, keeps
+them in memory, and preserves delegated-user audit headers. Revoked access never
+falls back to a previously configured key.
+
+Older hosts that do not implement plugin grants can still use an explicitly
+configured legacy server URL and scoped API key. This fallback is only available
+when the host reports that automatic credentials are unsupported. Grant only the
+required permissions and optional capabilities you intend to use; an elevated
+rate tier can help with mirror synchronization and Home updates.
+
+Development currently pins the matching SDK fork commit for integration. Replace
+that fork dependency with the released upstream SDK tag before upstream release.
 
 ---
 

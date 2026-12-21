@@ -10,9 +10,18 @@
     "summary": "Delegated group management: sub-bins, stream budgets, VIP priority, shared collections, and default home layouts."
   },
   "supported_platforms": [
-    { "os": "linux", "arch": "amd64" },
-    { "os": "linux", "arch": "arm64" },
-    { "os": "darwin", "arch": "arm64" }
+    {
+      "os": "linux",
+      "arch": "amd64"
+    },
+    {
+      "os": "linux",
+      "arch": "arm64"
+    },
+    {
+      "os": "darwin",
+      "arch": "arm64"
+    }
   ],
   "metadata": {
     "configuration_check": true
@@ -20,10 +29,10 @@
   "global_config_schema": [
     {
       "key": "connection",
-      "title": "Silo Server Connection",
-      "description": "Configure the Silo Server base URL and the least-privilege scoped API key that Bins uses for delegated administration.",
-      "json_schema": "{\"type\":\"object\",\"required\":[\"silo_base_url\",\"api_key\"],\"properties\":{\"silo_base_url\":{\"type\":\"string\",\"title\":\"Silo Server Base URL\",\"description\":\"Internal URL of your Silo Server instance (e.g. http://127.0.0.1:8080).\",\"default\":\"http://127.0.0.1:8080\"},\"api_key\":{\"type\":\"string\",\"title\":\"Scoped API Key\",\"description\":\"Admin API key granted only the delegated Bin scopes (users, profiles, subgroups, collections, sections, catalog read, invitations, requests moderate, sessions).\",\"format\":\"password\",\"writeOnly\":true},\"data_dir\":{\"type\":\"string\",\"title\":\"Bin Data Directory\",\"description\":\"Writable directory where Bins stores Bin definitions, shared collection mirrors, and audit logs.\",\"default\":\"/var/lib/silo/silo-bins\"}}}",
-      "required": true
+      "title": "Bins Settings",
+      "description": "Silo supplies approved API access automatically. Legacy connection settings are used only by older hosts.",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"silo_base_url\":{\"type\":\"string\",\"title\":\"Legacy Silo Server Base URL\",\"description\":\"Internal URL of your Silo Server instance (e.g. http://127.0.0.1:8080).\",\"default\":\"http://127.0.0.1:8080\"},\"api_key\":{\"type\":\"string\",\"title\":\"Legacy Scoped API Key\",\"description\":\"Only for older hosts without plugin permission grants. Ignored when the host supports grants.\",\"format\":\"password\",\"writeOnly\":true},\"data_dir\":{\"type\":\"string\",\"title\":\"Bin Data Directory\",\"description\":\"Writable directory where Bins stores Bin definitions, shared collection mirrors, and audit logs.\",\"default\":\"/var/lib/silo/silo-bins\"}}}",
+      "required": false
     }
   ],
   "capabilities": [
@@ -39,7 +48,10 @@
       "display_name": "Reconcile Bin Collections & Home Layouts",
       "description": "Keeps shared Bin collections and default Home layouts synchronized across all Bin member accounts.",
       "scheduled_task": {
-        "default_trigger": { "type": "interval", "interval_ms": 900000 }
+        "default_trigger": {
+          "type": "interval",
+          "interval_ms": 900000
+        }
       }
     }
   ],
@@ -74,5 +86,23 @@
       "path": "/*",
       "access": "authenticated"
     }
-  ]
+  ],
+  "host_api_permissions": {
+    "required": [
+      "admin:users",
+      "admin:access-groups:read"
+    ],
+    "optional": [
+      "admin:users:profiles",
+      "admin:users:collections",
+      "admin:users:sections",
+      "admin:users:catalog:read",
+      "admin:access-groups:subgroups",
+      "admin:invitations",
+      "admin:requests:moderate",
+      "admin:monitor:read",
+      "admin:sessions:summary:read",
+      "admin:sessions:control"
+    ]
+  }
 }

@@ -55,9 +55,10 @@ type Viewer struct {
 
 // Config is the runtime connection configuration pushed by Silo's Runtime.Configure.
 type Config struct {
-	SiloBaseURL string
-	APIKey      string
-	DataDir     string
+	SiloBaseURL        string
+	APIKey             string
+	DataDir            string
+	CredentialProvider siloclient.CredentialProvider
 }
 
 type cachedMediaDetail struct {
@@ -479,7 +480,9 @@ func (s *Service) Configure(cfg Config) error {
 		}
 	}
 	var cl *siloclient.Client
-	if strings.TrimSpace(cfg.SiloBaseURL) != "" && strings.TrimSpace(cfg.APIKey) != "" {
+	if cfg.CredentialProvider != nil {
+		cl = siloclient.NewWithCredentials(cfg.CredentialProvider)
+	} else if strings.TrimSpace(cfg.SiloBaseURL) != "" && strings.TrimSpace(cfg.APIKey) != "" {
 		cl = siloclient.New(cfg.SiloBaseURL, cfg.APIKey)
 	}
 	s.mu.Lock()
@@ -511,7 +514,7 @@ func (s *Service) deps() (*store.Store, *siloclient.Client, error) {
 		return nil, nil, &Error{Status: http.StatusServiceUnavailable, Message: "Bin store is not initialized."}
 	}
 	if cl == nil || !cl.Configured() {
-		return st, nil, &Error{Status: http.StatusServiceUnavailable, Message: "Bins is not configured yet. Set the Silo Server Base URL and Scoped API Key in Admin -> Plugins -> Bins."}
+		return st, nil, &Error{Status: http.StatusServiceUnavailable, Message: "Bins is not configured yet. Review the plugin settings and approved permissions in Admin -> Plugins -> Bins."}
 	}
 	return st, cl, nil
 }
@@ -532,27 +535,27 @@ func TestConfiguration(ctx context.Context, cfg Config) (bool, string) {
 // --- Bootstrap & Role Resolution ---
 
 type BinSummary struct {
-	ID                     string `json:"id"`
-	TemplateID             string `json:"template_id,omitempty"`
-	Name                   string `json:"name"`
-	Description            string `json:"description"`
-	AccessGroupID          int64  `json:"access_group_id"`
-	AccessGroupName        string `json:"access_group_name,omitempty"`
-	MaxAccounts            int    `json:"max_accounts"`
-	BudgetMode             string `json:"budget_mode"`
-	GroupMaxStreams        int    `json:"group_max_streams"`
-	GroupMaxTranscodes     int    `json:"group_max_transcodes"`
-	StreamPriority         int    `json:"stream_priority"`
-	GroupEvictionPolicy    string `json:"group_eviction_policy"`
-	GroupEvictPausedFirst  bool   `json:"group_evict_paused_first"`
-	AllowSubBins           bool   `json:"allow_sub_bins"`
-	AllowSharedCollections bool   `json:"allow_shared_collections"`
-	AllowHomeLayout        bool   `json:"allow_home_layout"`
-	AllowStopStreams       bool   `json:"allow_stop_streams"`
-	AllowRequestModeration bool   `json:"allow_request_moderation"`
-	AllowInsights          bool   `json:"allow_insights"`
-	AutoApplyHomeLayout    bool   `json:"auto_apply_home_layout"`
-	DormantAutoDisableDays int            `json:"dormant_auto_disable_days,omitempty"`
+	ID                     string                `json:"id"`
+	TemplateID             string                `json:"template_id,omitempty"`
+	Name                   string                `json:"name"`
+	Description            string                `json:"description"`
+	AccessGroupID          int64                 `json:"access_group_id"`
+	AccessGroupName        string                `json:"access_group_name,omitempty"`
+	MaxAccounts            int                   `json:"max_accounts"`
+	BudgetMode             string                `json:"budget_mode"`
+	GroupMaxStreams        int                   `json:"group_max_streams"`
+	GroupMaxTranscodes     int                   `json:"group_max_transcodes"`
+	StreamPriority         int                   `json:"stream_priority"`
+	GroupEvictionPolicy    string                `json:"group_eviction_policy"`
+	GroupEvictPausedFirst  bool                  `json:"group_evict_paused_first"`
+	AllowSubBins           bool                  `json:"allow_sub_bins"`
+	AllowSharedCollections bool                  `json:"allow_shared_collections"`
+	AllowHomeLayout        bool                  `json:"allow_home_layout"`
+	AllowStopStreams       bool                  `json:"allow_stop_streams"`
+	AllowRequestModeration bool                  `json:"allow_request_moderation"`
+	AllowInsights          bool                  `json:"allow_insights"`
+	AutoApplyHomeLayout    bool                  `json:"auto_apply_home_layout"`
+	DormantAutoDisableDays int                   `json:"dormant_auto_disable_days,omitempty"`
 	ManagerUserIDs         []int                 `json:"manager_user_ids"`
 	ManagerRoles           map[int]string        `json:"manager_roles,omitempty"`
 	MemberCount            int                   `json:"member_count"`
@@ -2006,13 +2009,13 @@ func (s *Service) DeleteBin(_ context.Context, viewer Viewer, binID string) erro
 // --- Bin Scope & Authorization Helpers ---
 
 type binScope struct {
-	bin          store.Bin
-	parent       siloclient.AccessGroup
-	subGroups    []siloclient.AccessGroup
-	groupByID    map[int64]siloclient.AccessGroup
-	members      []siloclient.AdminUser
-	memberByID   map[int]siloclient.AdminUser
-	memberIDSet  map[int]bool
+	bin         store.Bin
+	parent      siloclient.AccessGroup
+	subGroups   []siloclient.AccessGroup
+	groupByID   map[int64]siloclient.AccessGroup
+	members     []siloclient.AdminUser
+	memberByID  map[int]siloclient.AdminUser
+	memberIDSet map[int]bool
 }
 
 func (ps *binScope) assertGroupInBin(groupID int64) (siloclient.AccessGroup, error) {
@@ -2233,15 +2236,15 @@ func loadBinScope(ctx context.Context, cl *siloclient.Client, bin store.Bin) (*b
 
 type LiveBinSession struct {
 	siloclient.PlaybackSession
-	DeviceKey             string  `json:"device_key,omitempty"`
-	DeviceNickname        string  `json:"device_nickname,omitempty"`
-	DeviceCategory        string  `json:"device_category,omitempty"`
-	DisplayTitle          string  `json:"display_title"`
-	SubGroupName          string  `json:"sub_group_name"`
-	EffectivePriority     int     `json:"effective_priority"`
-	RemainingSeconds      float64 `json:"remaining_seconds"`
-	IsTranscoding         bool    `json:"is_transcoding"`
-	IsNextEvictionVictim  bool    `json:"is_next_eviction_victim"`
+	DeviceKey            string  `json:"device_key,omitempty"`
+	DeviceNickname       string  `json:"device_nickname,omitempty"`
+	DeviceCategory       string  `json:"device_category,omitempty"`
+	DisplayTitle         string  `json:"display_title"`
+	SubGroupName         string  `json:"sub_group_name"`
+	EffectivePriority    int     `json:"effective_priority"`
+	RemainingSeconds     float64 `json:"remaining_seconds"`
+	IsTranscoding        bool    `json:"is_transcoding"`
+	IsNextEvictionVictim bool    `json:"is_next_eviction_victim"`
 }
 
 type BinMemberView struct {
@@ -2259,25 +2262,25 @@ type BinMemberView struct {
 }
 
 type BinOverview struct {
-	Bin                   store.Bin                  `json:"bin"`
-	ViewerRole            string                     `json:"viewer_role,omitempty"`
-	ParentGroup           siloclient.AccessGroup     `json:"parent_group"`
-	SubGroups             []siloclient.AccessGroup   `json:"sub_groups"`
-	Members               []BinMemberView            `json:"members"`
-	ActiveStreams         int                        `json:"active_streams"`
-	ActiveTranscodes      int                        `json:"active_transcodes"`
-	PausedStreams         int                        `json:"paused_streams"`
-	AllocatedStreams      int                        `json:"allocated_streams"`
-	AllocatedTranscodes   int                        `json:"allocated_transcodes"`
-	FullSessionTelemetry  bool                       `json:"full_session_telemetry"`
-	LiveSessions          []LiveBinSession           `json:"live_sessions"`
-	Collections           []store.SharedCollection   `json:"collections"`
-	PendingRequestsCount  int                        `json:"pending_requests_count"`
-	PendingAsksCount      int                        `json:"pending_asks_count"`
-	PendingInvitesCount   int                        `json:"pending_invites_count"`
-	ActivePassesCount     int                        `json:"active_passes_count"`
-	RecentAudit           []store.AuditEntry         `json:"recent_audit"`
-	ReadOnlyProfile       bool                       `json:"read_only_profile"`
+	Bin                  store.Bin                `json:"bin"`
+	ViewerRole           string                   `json:"viewer_role,omitempty"`
+	ParentGroup          siloclient.AccessGroup   `json:"parent_group"`
+	SubGroups            []siloclient.AccessGroup `json:"sub_groups"`
+	Members              []BinMemberView          `json:"members"`
+	ActiveStreams        int                      `json:"active_streams"`
+	ActiveTranscodes     int                      `json:"active_transcodes"`
+	PausedStreams        int                      `json:"paused_streams"`
+	AllocatedStreams     int                      `json:"allocated_streams"`
+	AllocatedTranscodes  int                      `json:"allocated_transcodes"`
+	FullSessionTelemetry bool                     `json:"full_session_telemetry"`
+	LiveSessions         []LiveBinSession         `json:"live_sessions"`
+	Collections          []store.SharedCollection `json:"collections"`
+	PendingRequestsCount int                      `json:"pending_requests_count"`
+	PendingAsksCount     int                      `json:"pending_asks_count"`
+	PendingInvitesCount  int                      `json:"pending_invites_count"`
+	ActivePassesCount    int                      `json:"active_passes_count"`
+	RecentAudit          []store.AuditEntry       `json:"recent_audit"`
+	ReadOnlyProfile      bool                     `json:"read_only_profile"`
 }
 
 // authorizeReadOnlyCached loads Bin scope using the short-TTL singleflight read
@@ -7751,21 +7754,21 @@ func fetchNewInBinThisWeek(
 }
 
 type MemberHubView struct {
-	Bin                 BinSummary             `json:"bin"`
-	ManagerNames        []string               `json:"manager_names"`
-	HelperNames         []string               `json:"helper_names,omitempty"`
-	Member              siloclient.AdminUser   `json:"member"`
-	SubGroupName        string                 `json:"sub_group_name"`
-	PoolActiveStreams   int                    `json:"pool_active_streams"`
-	PoolMaxStreams      int                    `json:"pool_max_streams"`
-	PoolActiveTranscode int                    `json:"pool_active_transcodes"`
-	PoolMaxTranscodes   int                    `json:"pool_max_transcodes"`
-	Collections         []MemberHubCollection  `json:"collections"`
-	NewThisWeek         []NewArrivalItem       `json:"new_this_week"`
-	HomeLayoutAvailable bool                   `json:"home_layout_available"`
-	HomeLayoutAppliedAt string                 `json:"home_layout_applied_at,omitempty"`
-	HomeLayoutSource    string                 `json:"home_layout_source,omitempty"`
-	HomeLayoutApplyMode string                 `json:"home_layout_apply_mode,omitempty"`
+	Bin                 BinSummary              `json:"bin"`
+	ManagerNames        []string                `json:"manager_names"`
+	HelperNames         []string                `json:"helper_names,omitempty"`
+	Member              siloclient.AdminUser    `json:"member"`
+	SubGroupName        string                  `json:"sub_group_name"`
+	PoolActiveStreams   int                     `json:"pool_active_streams"`
+	PoolMaxStreams      int                     `json:"pool_max_streams"`
+	PoolActiveTranscode int                     `json:"pool_active_transcodes"`
+	PoolMaxTranscodes   int                     `json:"pool_max_transcodes"`
+	Collections         []MemberHubCollection   `json:"collections"`
+	NewThisWeek         []NewArrivalItem        `json:"new_this_week"`
+	HomeLayoutAvailable bool                    `json:"home_layout_available"`
+	HomeLayoutAppliedAt string                  `json:"home_layout_applied_at,omitempty"`
+	HomeLayoutSource    string                  `json:"home_layout_source,omitempty"`
+	HomeLayoutApplyMode string                  `json:"home_layout_apply_mode,omitempty"`
 	TimeStatuses        []MemberTimeStatus      `json:"time_statuses"`
 	EffectivePolicy     *EffectivePolicyStatus  `json:"effective_policy,omitempty"`
 	TimeBank            *MemberHubTimeBankView  `json:"time_bank,omitempty"`
@@ -7773,9 +7776,9 @@ type MemberHubView struct {
 	LatestReceipt       *store.DecisionReceipt  `json:"latest_receipt,omitempty"`
 	MyReceipts          []store.DecisionReceipt `json:"my_receipts,omitempty"`
 	ActivePasses        []TimedPassView         `json:"active_passes"`
-	TranscodeTip        *TranscodeCoachTip     `json:"transcode_tip,omitempty"`
-	Rewind              *MemberRewind          `json:"rewind,omitempty"`
-	Onboarding          *MemberOnboardingView  `json:"onboarding,omitempty"`
+	TranscodeTip        *TranscodeCoachTip      `json:"transcode_tip,omitempty"`
+	Rewind              *MemberRewind           `json:"rewind,omitempty"`
+	Onboarding          *MemberOnboardingView   `json:"onboarding,omitempty"`
 }
 
 type MemberHubCollection struct {
@@ -8264,15 +8267,15 @@ func (s *Service) ApplyMemberHomeLayout(ctx context.Context, viewer Viewer) (Hom
 // --- Scheduled Reconciliation Task ---
 
 type ReconcileSummary struct {
-	BinsProcessed         int      `json:"bins_processed"`
-	CollectionsSynced     int      `json:"collections_synced"`
-	HomeLayoutsApplied    int      `json:"home_layouts_applied"`
-	HomeSchedulesSynced   int      `json:"home_schedules_synced"`
-	MirrorCleanupsDone    int      `json:"mirror_cleanups_done"`
-	RequestsAutoApproved  int      `json:"requests_auto_approved"`
-	RequestsAutoDeclined  int      `json:"requests_auto_declined"`
-	TimeWarningsSent      int      `json:"time_warnings_sent"`
-	TimeSessionsStopped   int      `json:"time_sessions_stopped"`
+	BinsProcessed                 int      `json:"bins_processed"`
+	CollectionsSynced             int      `json:"collections_synced"`
+	HomeLayoutsApplied            int      `json:"home_layouts_applied"`
+	HomeSchedulesSynced           int      `json:"home_schedules_synced"`
+	MirrorCleanupsDone            int      `json:"mirror_cleanups_done"`
+	RequestsAutoApproved          int      `json:"requests_auto_approved"`
+	RequestsAutoDeclined          int      `json:"requests_auto_declined"`
+	TimeWarningsSent              int      `json:"time_warnings_sent"`
+	TimeSessionsStopped           int      `json:"time_sessions_stopped"`
 	LifecycleExpiredSwept         int      `json:"lifecycle_expired_swept"`
 	LifecycleDormantSwept         int      `json:"lifecycle_dormant_swept"`
 	TimedPassesReverted           int      `json:"timed_passes_reverted"`

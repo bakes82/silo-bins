@@ -21,3 +21,19 @@ func TestEmbeddedManifestValidates(t *testing.T) {
 		t.Fatalf("expected http_routes entries, got %d", len(m.GetHttpRoutes()))
 	}
 }
+
+func TestManifestRequestsInstallationGrantsWithoutManualKey(t *testing.T) {
+	m, err := publicmanifest.Load(manifestJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := m.GetHostApiPermissions()
+	if len(p.GetRequired()) != 2 || len(p.GetOptional()) == 0 {
+		t.Fatal("manifest must declare required and optional host permissions")
+	}
+	for _, config := range m.GetGlobalConfigSchema() {
+		if config.GetRequired() {
+			t.Fatal("automatic access must not require connection configuration")
+		}
+	}
+}

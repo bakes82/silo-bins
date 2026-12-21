@@ -550,7 +550,7 @@ export function ShareShelfDialog({
                 <div className="border-border bg-surface/50 text-muted-foreground flex items-start gap-2 rounded-xl border p-3.5 text-xs">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span>
-                    Per-title catalog filtering preview is hidden because the API key does not
+                    Per-title catalog filtering preview is hidden because Bins does not
                     include <code className="font-mono">admin:users:catalog:read</code>. Silo will
                     still enforce each profile&apos;s rating and library limits when syncing.
                   </span>

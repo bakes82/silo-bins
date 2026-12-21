@@ -1188,7 +1188,7 @@ export function BinTimeControlsTab({ overview, onRefreshOverview }: BinTimeContr
           <div className="min-w-0 leading-relaxed">
             <strong>Read-only view:</strong> Editing {terms.schedules.toLowerCase()} and stopping
             or pausing live streams require the{" "}
-            <code className="font-mono">admin:sessions:control</code> API key scope.
+            <code className="font-mono">admin:sessions:control</code> permission.
           </div>
         </div>
       )}

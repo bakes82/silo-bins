@@ -351,9 +351,9 @@ export function BinsSidebar({
               onClick={onNavigate}
             />
             <SideNavItem
-              label="API Keys"
+              label="Plugin Permissions"
               icon={KeyRound}
-              href="/admin/api-keys"
+              href="/admin/plugins"
               onClick={onNavigate}
             />
             <SideNavItem

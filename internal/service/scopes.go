@@ -338,7 +338,7 @@ func (s *Service) currentCapabilityKey() string {
 	if s.client == nil || !s.client.Configured() {
 		return ""
 	}
-	return strings.TrimRight(strings.TrimSpace(s.cfg.SiloBaseURL), "/") + "\x00" + strings.TrimSpace(s.cfg.APIKey)
+	return capabilityConfigKey(s.cfg)
 }
 
 func (s *Service) resetServerCapabilities() {
@@ -541,7 +541,7 @@ func (s *Service) requireScope(ctx context.Context, scopeKey, featureLabel strin
 	if caps.Source == "unauthorized" {
 		return &Error{
 			Status:  http.StatusUnauthorized,
-			Message: "The configured Silo API key is invalid or expired.",
+			Message: "Silo API access is not authorized. Review the plugin permissions.",
 		}
 	}
 	if isScopeConfirmedMissing(caps, scopeKey) {
@@ -549,7 +549,7 @@ func (s *Service) requireScope(ctx context.Context, scopeKey, featureLabel strin
 		if label == "" {
 			label = "This feature"
 		}
-		return errForbidden(fmt.Sprintf("%s requires the Silo API key scope %q, which is not granted to the configured plugin API key.", label, scopeKey))
+		return errForbidden(fmt.Sprintf("%s requires permission %q, which has not been granted to Bins.", label, scopeKey))
 	}
 	return nil
 }
@@ -610,7 +610,7 @@ func (s *Service) listSessionsByScope(ctx context.Context, cl *siloclient.Client
 // capabilities for Server Administrators (GET /api/owner/scopes).
 func (s *Service) GetOwnerServerCapabilities(ctx context.Context, viewer Viewer) (ServerCapabilities, error) {
 	if !viewer.Admin {
-		return ServerCapabilities{}, errForbidden("Only server administrators can inspect Silo API key scopes.")
+		return ServerCapabilities{}, errForbidden("Only server administrators can inspect Silo permissions.")
 	}
 	if !s.Configured() {
 		return ServerCapabilities{}, nil
@@ -622,7 +622,7 @@ func (s *Service) GetOwnerServerCapabilities(ctx context.Context, viewer Viewer)
 // without restarting the plugin (POST /api/owner/scopes/refresh).
 func (s *Service) RefreshServerCapabilities(ctx context.Context, viewer Viewer) (ServerCapabilities, error) {
 	if !viewer.Admin {
-		return ServerCapabilities{}, errForbidden("Only server administrators can refresh Silo API key scopes.")
+		return ServerCapabilities{}, errForbidden("Only server administrators can refresh Silo permissions.")
 	}
 	if !s.Configured() {
 		return ServerCapabilities{}, errBadRequest("Bins is not configured yet.")
@@ -638,7 +638,7 @@ func (s *Service) RefreshServerCapabilities(ctx context.Context, viewer Viewer) 
 func (s *Service) CheckConfiguration(ctx context.Context, cfg Config) (bool, string) {
 	ok, msg, probeRes, probeOK := testConfigurationWithProbe(ctx, cfg)
 	if ok && probeOK && s != nil {
-		testedKey := strings.TrimRight(strings.TrimSpace(cfg.SiloBaseURL), "/") + "\x00" + strings.TrimSpace(cfg.APIKey)
+		testedKey := capabilityConfigKey(cfg)
 		if testedKey != "" && testedKey == s.currentCapabilityKey() {
 			caps := buildServerCapabilities(probeRes, nil, s.currentTerms())
 			ttl := serverCapabilitiesTTL
@@ -704,26 +704,36 @@ func summarizeOptionalScopeProbe(res siloclient.ScopeProbeResult) string {
 	return strings.Join(parts, "; ")
 }
 
+func capabilityConfigKey(cfg Config) string {
+	if cfg.CredentialProvider != nil {
+		return "host-managed"
+	}
+	return strings.TrimRight(strings.TrimSpace(cfg.SiloBaseURL), "/") + "\x00" + strings.TrimSpace(cfg.APIKey)
+}
+
 func testConfigurationWithProbe(ctx context.Context, cfg Config) (bool, string, siloclient.ScopeProbeResult, bool) {
-	if strings.TrimSpace(cfg.SiloBaseURL) == "" {
+	if cfg.CredentialProvider == nil && strings.TrimSpace(cfg.SiloBaseURL) == "" {
 		return false, "Silo Server Base URL is required.", siloclient.ScopeProbeResult{}, false
 	}
-	if strings.TrimSpace(cfg.APIKey) == "" {
+	if cfg.CredentialProvider == nil && strings.TrimSpace(cfg.APIKey) == "" {
 		return false, "Scoped API Key is required.", siloclient.ScopeProbeResult{}, false
 	}
 	cl := siloclient.New(cfg.SiloBaseURL, cfg.APIKey)
+	if cfg.CredentialProvider != nil {
+		cl = siloclient.NewWithCredentials(cfg.CredentialProvider)
+	}
 	groups, err := cl.ListAccessGroups(ctx)
 	if err != nil {
-		return false, fmt.Sprintf("Failed to read access groups (%v). Ensure the API key includes admin:access-groups:subgroups (or admin:access-groups:read).", err), siloclient.ScopeProbeResult{}, false
+		return false, fmt.Sprintf("Failed to read access groups (%v). Ensure Bins has permission admin:access-groups:subgroups (or admin:access-groups:read).", err), siloclient.ScopeProbeResult{}, false
 	}
 	users, err := cl.ListUsers(ctx)
 	if err != nil {
-		return false, fmt.Sprintf("Failed to read accounts (%v). Ensure the API key includes admin:users.", err), siloclient.ScopeProbeResult{}, false
+		return false, fmt.Sprintf("Failed to read accounts (%v). Ensure Bins has permission admin:users.", err), siloclient.ScopeProbeResult{}, false
 	}
 	probeRes, probeErr := cl.ProbeGrantedScopes(ctx)
 	if probeErr != nil {
 		if siloclient.IsStatus(probeErr, http.StatusUnauthorized) {
-			return false, "Silo API key is invalid or expired (401 Unauthorized).", siloclient.ScopeProbeResult{}, false
+			return false, "Silo API access is not authorized (401 Unauthorized). Review the plugin permissions.", siloclient.ScopeProbeResult{}, false
 		}
 		return true, fmt.Sprintf("Connected to Silo (%d access groups, %d accounts visible; scope probe warning: %v).", len(groups), len(users), probeErr), siloclient.ScopeProbeResult{}, false
 	}

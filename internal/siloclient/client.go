@@ -59,11 +59,12 @@ func advancePagination(resource string, pageNum, maxPages int, curCursor string,
 }
 
 // Client talks to Silo Server's API v2 using the plugin's least-privilege
-// scoped API key, attaching X-Silo-Acting-On-Behalf-Of on delegated mutations.
+// installation credential or legacy scoped key, attaching the delegated actor header.
 type Client struct {
-	baseURL string
-	apiKey  string
-	http    *http.Client
+	baseURL     string
+	apiKey      string
+	credentials CredentialProvider
+	http        *http.Client
 }
 
 func New(baseURL, apiKey string) *Client {
@@ -75,7 +76,7 @@ func New(baseURL, apiKey string) *Client {
 }
 
 func (c *Client) Configured() bool {
-	return c != nil && c.baseURL != "" && c.apiKey != ""
+	return c != nil && (c.credentials != nil || (c.baseURL != "" && c.apiKey != ""))
 }
 
 type APIError struct {
@@ -103,6 +104,10 @@ func (c *Client) do(ctx context.Context, method, path string, body any, ifMatch 
 	if !c.Configured() {
 		return "", fmt.Errorf("silo-bins plugin is not configured (missing silo_base_url or api_key)")
 	}
+	credential, err := c.credential(ctx)
+	if err != nil {
+		return "", err
+	}
 	var reqBody io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -111,11 +116,11 @@ func (c *Client) do(ctx context.Context, method, path string, body any, ifMatch 
 		}
 		reqBody = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reqBody)
+	req, err := http.NewRequestWithContext(ctx, method, credential.BaseURL+path, reqBody)
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	req.Header.Set("Authorization", "Bearer "+credential.Token)
 	req.Header.Set("Accept", "application/json")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -286,27 +291,27 @@ type EffectivePolicy struct {
 }
 
 type AdminUser struct {
-	ID                         string          `json:"id"`
-	Username                   string          `json:"username"`
-	Email                      string          `json:"email"`
-	Role                       string          `json:"role"`
-	Enabled                    bool            `json:"enabled"`
-	IsOwner                    bool            `json:"is_owner"`
-	AccessGroupID              *string         `json:"access_group_id"`
-	LibraryIDs                 []string        `json:"library_ids"`
-	MaxPlaybackQuality         *string         `json:"max_playback_quality"`
-	MaxStreams                 *int            `json:"max_streams"`
-	MaxTranscodes              *int            `json:"max_transcodes"`
-	StreamPriority             *int            `json:"stream_priority"`
-	MaxProfiles                *int            `json:"max_profiles"`
-	TranscodeAllowed           *bool           `json:"transcode_allowed"`
-	AudioTranscodeAllowed      *bool           `json:"audio_transcode_allowed"`
-	DownloadAllowed            *bool           `json:"download_allowed"`
-	DownloadTranscodeAllowed   *bool           `json:"download_transcode_allowed"`
-	RequestsAllowed            *bool           `json:"requests_allowed"`
-	EffectivePolicy            EffectivePolicy `json:"effective_policy"`
-	CreatedAt                  string          `json:"created_at"`
-	LastActiveAt               *string         `json:"last_active_at"`
+	ID                       string          `json:"id"`
+	Username                 string          `json:"username"`
+	Email                    string          `json:"email"`
+	Role                     string          `json:"role"`
+	Enabled                  bool            `json:"enabled"`
+	IsOwner                  bool            `json:"is_owner"`
+	AccessGroupID            *string         `json:"access_group_id"`
+	LibraryIDs               []string        `json:"library_ids"`
+	MaxPlaybackQuality       *string         `json:"max_playback_quality"`
+	MaxStreams               *int            `json:"max_streams"`
+	MaxTranscodes            *int            `json:"max_transcodes"`
+	StreamPriority           *int            `json:"stream_priority"`
+	MaxProfiles              *int            `json:"max_profiles"`
+	TranscodeAllowed         *bool           `json:"transcode_allowed"`
+	AudioTranscodeAllowed    *bool           `json:"audio_transcode_allowed"`
+	DownloadAllowed          *bool           `json:"download_allowed"`
+	DownloadTranscodeAllowed *bool           `json:"download_transcode_allowed"`
+	RequestsAllowed          *bool           `json:"requests_allowed"`
+	EffectivePolicy          EffectivePolicy `json:"effective_policy"`
+	CreatedAt                string          `json:"created_at"`
+	LastActiveAt             *string         `json:"last_active_at"`
 }
 
 func (u AdminUser) NumericID() int {

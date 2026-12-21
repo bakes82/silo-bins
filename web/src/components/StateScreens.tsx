@@ -69,7 +69,7 @@ export function UnconfiguredScreen({ isAdmin }: { isAdmin: boolean }) {
           <CardTitle className="text-xl">Silo Bins is not configured yet</CardTitle>
           <CardDescription>
             {isAdmin
-              ? `Set the Silo Server Base URL and scoped API key in Admin → Plugins → Silo Bins to enable delegated ${terms.group_plural}, ${terms.subgroup_plural}, ${terms.collection_plural.toLowerCase()}, and home layouts.`
+              ? `Approve the requested permissions in Admin → Plugins → Silo Bins to enable delegated ${terms.group_plural}, ${terms.subgroup_plural}, ${terms.collection_plural.toLowerCase()}, and home layouts.`
               : "A server administrator needs to finish configuring the Silo Bins plugin before it can be used."}
           </CardDescription>
         </CardHeader>

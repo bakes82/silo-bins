@@ -140,15 +140,19 @@ func (c *Client) rawProbe(ctx context.Context, method, path string, body []byte)
 	if !c.Configured() {
 		return 0, nil, nil, fmt.Errorf("silo-bins plugin is not configured (missing silo_base_url or api_key)")
 	}
+	credential, err := c.credential(ctx)
+	if err != nil {
+		return 0, nil, nil, err
+	}
 	var bodyReader io.Reader
 	if body != nil {
 		bodyReader = bytes.NewReader(body)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bodyReader)
+	req, err := http.NewRequestWithContext(ctx, method, credential.BaseURL+path, bodyReader)
 	if err != nil {
 		return 0, nil, nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	req.Header.Set("Authorization", "Bearer "+credential.Token)
 	req.Header.Set("Accept", "application/json")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -260,6 +264,22 @@ func (c *Client) ProbeGrantedScopes(ctx context.Context) (ScopeProbeResult, erro
 		return ScopeProbeResult{}, fmt.Errorf("silo-bins plugin is not configured (missing silo_base_url or api_key)")
 	}
 
+	if c.credentials != nil {
+		credential, err := c.credential(ctx)
+		if err != nil {
+			return ScopeProbeResult{}, err
+		}
+		if credential.HostManaged {
+			scopes := make(map[string]bool, len(AllBinScopeKeys))
+			for _, scope := range AllBinScopeKeys {
+				scopes[scope] = false
+			}
+			for _, scope := range credential.Scopes {
+				scopes[scope] = true
+			}
+			return ScopeProbeResult{Scopes: scopes, AccessGroupsRead: scopes[ScopeAdminAccessGroupsRead] || scopes[ScopeAdminAccessGroupsSubgroups], Source: "host_grants"}, nil
+		}
+	}
 	if introspected, ok, err := c.tryIntrospectScopes(ctx); err != nil {
 		return ScopeProbeResult{}, err
 	} else if ok {

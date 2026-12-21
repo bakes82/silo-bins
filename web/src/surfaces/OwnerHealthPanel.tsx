@@ -230,11 +230,11 @@ export function OwnerHealthPanel({
       toast.success(
         items.length > 0
           ? `Scopes re-checked: ${grantedCount}/${items.length} granted.`
-          : "Silo API key scopes refreshed.",
+          : "Silo permissions refreshed.",
       );
       await onRefresh();
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to re-check Silo API key scopes."));
+      toast.error(getErrorMessage(err, "Failed to re-check Silo permissions."));
     } finally {
       setRecheckingScopes(false);
     }
@@ -387,13 +387,13 @@ export function OwnerHealthPanel({
         </CardContent>
       </Card>
 
-      {/* 1.5 Silo API Key Scopes Checklist (Issue #1) */}
+      {/* 1.5 Silo Permissions Checklist (Issue #1) */}
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex flex-wrap items-center gap-2">
               <KeyRound className="text-primary h-4 w-4" />
-              Silo API Key Scopes
+              Silo Permissions
               {scopeItems.length > 0 && (
                 <Badge
                   variant={grantedScopeCount === scopeItems.length ? "success" : "warning"}
@@ -404,17 +404,19 @@ export function OwnerHealthPanel({
               )}
               {effectiveCaps.source && (
                 <Badge variant="outline" className="text-[0.65rem]">
-                  {effectiveCaps.source === "introspection"
-                    ? "Native introspection"
-                    : effectiveCaps.source === "unauthorized"
-                      ? "API key invalid"
-                      : "Endpoint probe"}
+                  {effectiveCaps.source === "host_grants"
+                    ? "Approved plugin grants"
+                    : effectiveCaps.source === "introspection"
+                      ? "Native introspection"
+                      : effectiveCaps.source === "unauthorized"
+                        ? "Access not authorized"
+                        : "Endpoint probe"}
                 </Badge>
               )}
             </CardTitle>
             <CardDescription>
               Silo Bins automatically hides navigation tabs, controls, and background sync jobs for
-              any least-privilege scope withheld from your plugin API key.
+              any permission not granted to this plugin.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -438,7 +440,7 @@ export function OwnerHealthPanel({
         <CardContent>
           {scopeItems.length === 0 ? (
             <p className="text-muted-foreground text-xs">
-              Click <strong>Re-check Scopes</strong> to inspect the active Silo API key&apos;s
+              Click <strong>Re-check Scopes</strong> to inspect the plugin&apos;s
               granted scopes.
             </p>
           ) : (

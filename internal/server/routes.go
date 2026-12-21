@@ -52,6 +52,7 @@ func ParseConfig(entries []*pluginv1.ConfigEntry) service.Config {
 			}
 		}
 	}
+	cfg.CredentialProvider = hostCredentialProvider(cfg.SiloBaseURL, cfg.APIKey)
 	return cfg
 }
 
@@ -94,16 +95,16 @@ func (s *Server) Run(ctx context.Context, _ *pluginv1.RunScheduledTaskRequest) (
 		return nil, err
 	}
 	outMap := map[string]any{
-		"bins_processed":          summary.BinsProcessed,
-		"collections_synced":      summary.CollectionsSynced,
-		"home_layouts_applied":    summary.HomeLayoutsApplied,
-		"home_schedules_synced":   summary.HomeSchedulesSynced,
-		"mirror_cleanups_done":    summary.MirrorCleanupsDone,
-		"requests_auto_approved":  summary.RequestsAutoApproved,
-		"requests_auto_declined":  summary.RequestsAutoDeclined,
-		"time_warnings_sent":      summary.TimeWarningsSent,
-		"time_sessions_stopped":   summary.TimeSessionsStopped,
-		"lifecycle_expired_swept": summary.LifecycleExpiredSwept,
+		"bins_processed":                   summary.BinsProcessed,
+		"collections_synced":               summary.CollectionsSynced,
+		"home_layouts_applied":             summary.HomeLayoutsApplied,
+		"home_schedules_synced":            summary.HomeSchedulesSynced,
+		"mirror_cleanups_done":             summary.MirrorCleanupsDone,
+		"requests_auto_approved":           summary.RequestsAutoApproved,
+		"requests_auto_declined":           summary.RequestsAutoDeclined,
+		"time_warnings_sent":               summary.TimeWarningsSent,
+		"time_sessions_stopped":            summary.TimeSessionsStopped,
+		"lifecycle_expired_swept":          summary.LifecycleExpiredSwept,
 		"lifecycle_dormant_swept":          summary.LifecycleDormantSwept,
 		"timed_passes_reverted":            summary.TimedPassesReverted,
 		"request_ready_notifications_sent": summary.RequestReadyNotificationsSent,

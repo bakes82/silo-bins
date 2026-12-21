@@ -162,7 +162,7 @@ export function ScopeUnavailableCard({
             </CardTitle>
             <CardDescription>
               {description ||
-                `The configured Silo API key does not currently include the ${scope} scope required for ${featureLabel}.`}
+                `Bins does not currently have the ${scope} permission required for ${featureLabel}.`}
             </CardDescription>
           </div>
         </div>
@@ -170,19 +170,19 @@ export function ScopeUnavailableCard({
       <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-0 text-xs">
         <p className="text-muted-foreground max-w-2xl leading-relaxed">
           {isAdmin
-            ? `To enable ${featureLabel}, grant the ${scope} scope on the Silo Bins API key in Silo Core, then click Re-check Scopes in Service Health & Notices.`
-            : `Ask your server administrator to grant the ${scope} scope on the Silo Bins API key if you need ${featureLabel}.`}
+            ? `To enable ${featureLabel}, approve the ${scope} permission in Admin → Plugins → Silo Bins, then click Re-check Scopes in Service Health & Notices.`
+            : `Ask your server administrator to approve the ${scope} permission for Silo Bins if you need ${featureLabel}.`}
         </p>
         {isAdmin && (
           <div className="flex flex-wrap items-center gap-2">
             {onOpenOwnerHealth && (
               <Button type="button" size="sm" variant="default" onClick={onOpenOwnerHealth}>
                 <KeyRound className="h-3.5 w-3.5" />
-                View API Key Scopes
+                View Permissions
               </Button>
             )}
             <Button type="button" size="sm" variant="outline" asChild>
-              <a href="/admin/api-keys">Open Silo API Keys</a>
+              <a href="/admin/plugins">Open Silo Plugins</a>
             </Button>
           </div>
         )}

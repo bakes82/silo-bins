@@ -417,7 +417,7 @@ export function BinWebhooksTab({ overview }: BinWebhooksTabProps) {
           <p className="leading-relaxed">
             <strong>{terms.broadcast} live broadcasts unavailable:</strong> Sending live on-screen{" "}
             {terms.broadcast} notices to active viewers requires the{" "}
-            <code className="font-mono">admin:sessions:control</code> API key scope. Outbound
+            <code className="font-mono">admin:sessions:control</code> permission. Outbound
             webhooks below remain fully available.
           </p>
         </div>

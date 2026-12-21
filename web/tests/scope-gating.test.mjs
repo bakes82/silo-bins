@@ -87,9 +87,9 @@ test("Owner Setup hides Demand Radar when requests:moderate is missing and Re-ch
     // Demand & Capacity Radar tab hidden initially.
     assert.equal(await page.getByRole("tab", { name: /Demand & Capacity Radar/ }).count(), 0);
 
-    // Open Service Health & Notices and verify Silo API Key Scopes checklist card + Re-check Scopes button.
+    // Open Service Health & Notices and verify Silo Permissions checklist card + Re-check Scopes button.
     await page.getByRole("tab", { name: /Service Health & Notices/ }).click();
-    await page.getByText("Silo API Key Scopes").waitFor();
+    await page.getByText("Silo Permissions").waitFor();
     await page.getByRole("button", { name: "Re-check Scopes" }).click();
 
     // Demand & Capacity Radar tab appears immediately without full page reload!
